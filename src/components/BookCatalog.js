@@ -195,6 +195,7 @@ function BookCatalog({ books, loans = [], reservations = [], currentUser, onRefr
       });
       setSelectedBookDetail(null);
       setReadingBook(null);
+      setAlternativeFor(null);
       onRefresh();
     } catch (err) {
       showAlert({
@@ -224,11 +225,29 @@ function BookCatalog({ books, loans = [], reservations = [], currentUser, onRefr
     }
   };
 
-  const alternativeBooks = alternativeFor
+  const alternativeSameCategory = alternativeFor
     ? books.filter(
-        (b) => b.category === alternativeFor.category && b.id !== alternativeFor.id && b.available_copies > 0
+        (b) =>
+          b.category === alternativeFor.category &&
+          b.id !== alternativeFor.id &&
+          b.available_copies > 0
       )
     : [];
+
+  const alternativePopularFallback =
+    alternativeFor && alternativeSameCategory.length < 4
+      ? [...books]
+          .filter(
+            (b) =>
+              b.id !== alternativeFor.id &&
+              b.available_copies > 0 &&
+              !alternativeSameCategory.some((same) => same.id === b.id)
+          )
+          .sort((a, b) => Number(b.borrow_count || 0) - Number(a.borrow_count || 0))
+          .slice(0, 4 - alternativeSameCategory.length)
+      : [];
+
+  const alternativeBooks = [...alternativeSameCategory, ...alternativePopularFallback];
 
   const getReaderContent = () => {
     if (!readingBook) return { headerLabel: '', footerLabel: '', text: '' };
@@ -301,37 +320,6 @@ function BookCatalog({ books, loans = [], reservations = [], currentUser, onRefr
           setOnlyFavorites(false);
         }}
       />
-
-      {alternativeFor && (
-        <div className="alternative-box">
-          <div className="alternative-header">
-            <div>
-              <strong>"{alternativeFor.title}" şu an stokta yok.</strong>
-              <span> "{alternativeFor.category}" kategorisindeki müsait alternatif öneriler:</span>
-            </div>
-            <button className="btn btn-secondary btn-sm" onClick={() => setAlternativeFor(null)}>
-              Önerileri Kapat
-            </button>
-          </div>
-
-          {alternativeBooks.length === 0 ? (
-            <p className="muted-text">Bu kategoride şu an müsait başka kitap bulunmuyor.</p>
-          ) : (
-            <div className="alternative-grid">
-              {alternativeBooks.map((alt) => (
-                <div key={alt.id} className="alt-item">
-                  <div>
-                    <strong>{alt.title}</strong> — <span>{alt.author}</span> (Müsait: {alt.available_copies})
-                  </div>
-                  <button className="btn btn-primary btn-sm" onClick={() => handleBorrow(alt)}>
-                    Bunu Ödünç Al
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
       {filteredBooks.length === 0 ? (
         <div className="empty-state">Seçili kategori veya arama kriterine uygun kitap bulunamadı.</div>
@@ -619,6 +607,104 @@ function BookCatalog({ books, loans = [], reservations = [], currentUser, onRefr
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {alternativeFor && (
+        <div className="modal-backdrop" onClick={() => setAlternativeFor(null)}>
+          <div className="detail-modal-card" style={{ maxWidth: '820px' }} onClick={(e) => e.stopPropagation()}>
+            <button
+              className="modal-close-x detail-close"
+              onClick={() => setAlternativeFor(null)}
+              aria-label="Kapat"
+            >
+              ×
+            </button>
+
+            <div style={{ marginBottom: '18px' }}>
+              <span className="category-pill">Alternatif Öneriler</span>
+              <h2 style={{ margin: '8px 0 4px', color: '#1b3b2b', fontSize: '1.5rem' }}>
+                "{alternativeFor.title}" şu an stokta yok
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: '#6b6054' }}>
+                {alternativeSameCategory.length > 0
+                  ? `"${alternativeFor.category}" kategorisindeki müsait eserler${
+                      alternativePopularFallback.length > 0
+                        ? ' ve öne çıkan diğer popüler kitaplar:'
+                        : ':'
+                    }`
+                  : 'Bu kategoride şu an müsait başka kitap yok. Sizin için seçtiğimiz popüler müsait kitaplar:'}
+              </p>
+            </div>
+
+            {alternativeBooks.length === 0 ? (
+              <div className="empty-state">Şu an ödünç alınabilecek müsait başka kitap bulunmuyor.</div>
+            ) : (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))',
+                  gap: '14px',
+                  maxHeight: '60vh',
+                  overflowY: 'auto',
+                  paddingRight: '4px',
+                }}
+              >
+                {alternativeBooks.map((alt) => {
+                  const isSameCategory = alt.category === alternativeFor.category;
+                  return (
+                    <div
+                      key={alt.id}
+                      style={{
+                        background: '#ffffff',
+                        border: '1px solid #dfd3c3',
+                        borderRadius: '12px',
+                        padding: '12px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px',
+                      }}
+                    >
+                      <BookCover book={alt} size="normal" />
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                        <span className="category-pill" style={{ fontSize: '0.68rem' }}>
+                          {isSameCategory ? alt.category : `Popüler · ${alt.category}`}
+                        </span>
+                      </div>
+                      <strong style={{ fontSize: '0.96rem', color: '#1b3b2b', lineHeight: 1.25 }}>
+                        {alt.title}
+                      </strong>
+                      <span style={{ fontSize: '0.82rem', color: '#6b6054' }}>{alt.author}</span>
+                      <span style={{ fontSize: '0.78rem', color: '#1b3b2b', fontWeight: 600 }}>
+                        Müsait: {alt.available_copies} / {alt.total_copies}
+                      </span>
+                      <div style={{ display: 'flex', gap: '6px', marginTop: 'auto' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ flex: 1 }}
+                          onClick={() => {
+                            setAlternativeFor(null);
+                            setSelectedBookDetail(alt);
+                          }}
+                        >
+                          İncele
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          style={{ flex: 1 }}
+                          onClick={() => handleBorrow(alt)}
+                        >
+                          Ödünç Al
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

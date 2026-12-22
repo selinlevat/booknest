@@ -246,7 +246,7 @@ function App() {
         </div>
       )}
 
-      <AlertModal alert={alertInfo} onClose={() => setAlertInfo(null)} />
+      <AlertModal alertData={alertInfo} onClose={() => setAlertInfo(null)} />
     </div>
   );
 }
