@@ -66,8 +66,7 @@ function AdminStudentRegister({ users, loans, currentUser, onRefresh, showAlert 
         </div>
       </div>
 
-      {/* Özet Bilgi Kartları */}
-      <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+      <div className="kpi-row kpi-row-three">
         <div className="kpi-card">
           <span>Toplam Kayıtlı Kişi</span>
           <strong>{users.length}</strong>
@@ -82,13 +81,12 @@ function AdminStudentRegister({ users, loans, currentUser, onRefresh, showAlert 
         </div>
       </div>
 
-      {/* Yeni Öğrenci Kayıt Formu */}
       <form className="admin-form-card" onSubmit={handleSubmit}>
         <h3>Yeni Öğrenci Kaydı Oluştur</h3>
         <div className="form-grid">
           <input
             type="text"
-            placeholder="Öğrenci Adı Soyadı (Örn: Mert Demir)"
+            placeholder="Öğrenci adı soyadı"
             value={formData.full_name}
             onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
             required
@@ -110,13 +108,7 @@ function AdminStudentRegister({ users, loans, currentUser, onRefresh, showAlert 
           <select
             value={formData.role}
             onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-            style={{
-              padding: '9px 12px',
-              border: '1px solid #cfc1ae',
-              borderRadius: '8px',
-              backgroundColor: '#ffffff',
-              fontFamily: 'inherit',
-            }}
+            className="form-select"
           >
             <option value="user">Öğrenci / Üye</option>
             <option value="admin">Yönetici (Admin)</option>
@@ -127,23 +119,16 @@ function AdminStudentRegister({ users, loans, currentUser, onRefresh, showAlert 
         </div>
       </form>
 
-      {/* Kayıtlı Öğrenciler Listesi */}
-      <div className="section-header" style={{ marginTop: '28px', marginBottom: '14px' }}>
-        <h3 className="sub-heading" style={{ margin: 0 }}>
+      <div className="section-header list-header">
+        <h3 className="sub-heading">
           Kayıtlı Öğrenciler ve Üyeler ({filteredUsers.length})
         </h3>
         <input
           type="text"
+          className="member-search"
           placeholder="İsim veya e-posta ile ara..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          style={{
-            padding: '8px 14px',
-            border: '1px solid #cfc1ae',
-            borderRadius: '8px',
-            minWidth: '250px',
-            backgroundColor: '#fff',
-          }}
         />
       </div>
 

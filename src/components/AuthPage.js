@@ -10,7 +10,7 @@ const SECURITY_QUESTIONS = [
 ];
 
 function AuthPage({ onLogin, showAlert }) {
-  const [mode, setMode] = useState('signin'); // 'signin' | 'signup' | 'forgot'
+  const [mode, setMode] = useState('signin');
   const [forgotStep, setForgotStep] = useState(1);
   const [fetchedQuestion, setFetchedQuestion] = useState('');
 
@@ -22,7 +22,7 @@ function AuthPage({ onLogin, showAlert }) {
   const [securityAnswer, setSecurityAnswer] = useState('');
 
   const [loading, setLoading] = useState(false);
-  const [inlineMsg, setInlineMsg] = useState(null); // { type: 'error' | 'success', text: string }
+  const [inlineMsg, setInlineMsg] = useState(null);
 
   const notify = (type, title, message) => {
     setInlineMsg({ type, text: message });
@@ -126,7 +126,7 @@ function AuthPage({ onLogin, showAlert }) {
           <p className="brand-subtitle">Üniversite & Okuma Salonu Kütüphane Sistemi</p>
         </div>
 
-        <div className="auth-tabs" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+        <div className="auth-tabs auth-tabs-three">
           <button
             type="button"
             className={mode === 'signin' ? 'auth-tab active' : 'auth-tab'}
@@ -151,17 +151,7 @@ function AuthPage({ onLogin, showAlert }) {
         </div>
 
         {inlineMsg && (
-          <div
-            style={{
-              padding: '10px 12px',
-              borderRadius: '8px',
-              marginBottom: '14px',
-              fontSize: '0.85rem',
-              backgroundColor: inlineMsg.type === 'error' ? '#fdecea' : '#eaf5ee',
-              border: `1px solid ${inlineMsg.type === 'error' ? '#e0a8a3' : '#9ab5a6'}`,
-              color: inlineMsg.type === 'error' ? '#8a231c' : '#1b3b2b',
-            }}
-          >
+          <div className={inlineMsg.type === 'error' ? 'auth-inline auth-inline-error' : 'auth-inline auth-inline-success'}>
             {inlineMsg.text}
           </div>
         )}
@@ -187,18 +177,8 @@ function AuthPage({ onLogin, showAlert }) {
 
         {mode === 'forgot' && forgotStep === 2 && (
           <form className="auth-form" onSubmit={handleResetPassword}>
-            <div
-              style={{
-                backgroundColor: '#eef4f0',
-                border: '1px solid #9ab5a6',
-                borderRadius: '10px',
-                padding: '12px',
-                marginBottom: '14px',
-                fontSize: '0.86rem',
-                color: '#1b3b2b',
-              }}
-            >
-              <div style={{ fontSize: '0.76rem', color: '#58685d', marginBottom: '4px' }}>
+            <div className="security-question-box">
+              <div className="security-question-label">
                 Güvenlik Sorunuz ({email}):
               </div>
               <strong>{fetchedQuestion}</strong>
@@ -243,8 +223,7 @@ function AuthPage({ onLogin, showAlert }) {
 
             <button
               type="button"
-              className="btn btn-secondary btn-full"
-              style={{ marginTop: '8px' }}
+              className="btn btn-secondary btn-full btn-stack"
               onClick={() => {
                 setForgotStep(1);
                 setInlineMsg(null);
@@ -262,7 +241,7 @@ function AuthPage({ onLogin, showAlert }) {
                 <label>Ad Soyad</label>
                 <input
                   type="text"
-                  placeholder="Örn: Zeynep Kaya"
+                  placeholder="Adınız ve soyadınız"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required
@@ -299,15 +278,7 @@ function AuthPage({ onLogin, showAlert }) {
                   <select
                     value={securityQuestion}
                     onChange={(e) => setSecurityQuestion(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      border: '1px solid #cfc1ae',
-                      borderRadius: '8px',
-                      backgroundColor: '#ffffff',
-                      fontFamily: 'inherit',
-                      fontSize: '0.92rem',
-                    }}
+                    className="question-select"
                   >
                     {SECURITY_QUESTIONS.map((q) => (
                       <option key={q} value={q}>
@@ -321,7 +292,7 @@ function AuthPage({ onLogin, showAlert }) {
                   <label>Güvenlik Sorusu Cevabı</label>
                   <input
                     type="text"
-                    placeholder="Örn: Roman / Boncuk / Ankara"
+                    placeholder="Güvenlik sorunuzun cevabı"
                     value={securityAnswer}
                     onChange={(e) => setSecurityAnswer(e.target.value)}
                     required
@@ -341,7 +312,7 @@ function AuthPage({ onLogin, showAlert }) {
         )}
 
         <div className="demo-box">
-          <p className="demo-title">Hızlı Test Hesapları (Güvenlik Cevabı: klasik):</p>
+          <p className="demo-title">Kayıtlı hesaplarla giriş</p>
           <div className="demo-buttons">
             <button
               type="button"

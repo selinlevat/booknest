@@ -87,7 +87,7 @@ function AdminPanel({ books, loans, reservations, users, currentUser, onRefresh,
       const res = await api.simulateOverdue(loanId);
       showAlert({
         type: 'info',
-        title: 'Gecikme Simüle Edildi',
+        title: 'İade tarihi güncellendi',
         message: `${res.message} Şimdi bu kitap iade edildiğinde üyeye 7 gün kitap alma yasağı uygulanacaktır.`,
       });
       onRefresh();
@@ -132,7 +132,6 @@ function AdminPanel({ books, loans, reservations, users, currentUser, onRefresh,
         </div>
       </div>
 
-      {/* Özet KPI Kartları */}
       <div className="kpi-row">
         <div className="kpi-card">
           <span>Toplam Eser</span>
@@ -152,7 +151,6 @@ function AdminPanel({ books, loans, reservations, users, currentUser, onRefresh,
         </div>
       </div>
 
-      {/* Admin Sekmeleri */}
       <div className="admin-tabs">
         <button
           className={activeTab === 'books' ? 'tab-pill active' : 'tab-pill'}
@@ -180,7 +178,6 @@ function AdminPanel({ books, loans, reservations, users, currentUser, onRefresh,
         </button>
       </div>
 
-      {/* SEKME 1: KİTAP YÖNETİMİ */}
       {activeTab === 'books' && (
         <>
           <form className="admin-form-card" onSubmit={handleAddBook}>
@@ -202,7 +199,7 @@ function AdminPanel({ books, loans, reservations, users, currentUser, onRefresh,
               />
               <input
                 type="text"
-                placeholder="Kategori (Örn: Rus Edebiyatı)"
+                placeholder="Kategori"
                 value={newBook.category}
                 onChange={(e) => setNewBook({ ...newBook, category: e.target.value })}
                 required
@@ -333,7 +330,6 @@ function AdminPanel({ books, loans, reservations, users, currentUser, onRefresh,
         </>
       )}
 
-      {/* SEKME 2: ÖDÜNÇ & İADE TAKİBİ */}
       {activeTab === 'loans' && (
         <div className="table-wrapper">
           <table className="data-table">
@@ -379,7 +375,7 @@ function AdminPanel({ books, loans, reservations, users, currentUser, onRefresh,
                               className="btn btn-nude btn-sm"
                               onClick={() => handleSimulateOverdue(loan.id)}
                             >
-                              Gecikme Simüle Et
+                              Gecikmiş işaretle
                             </button>
                           )}
                         </>
@@ -393,7 +389,6 @@ function AdminPanel({ books, loans, reservations, users, currentUser, onRefresh,
         </div>
       )}
 
-      {/* SEKME 3: REZERVASYONLAR */}
       {activeTab === 'reservations' && (
         <div className="table-wrapper">
           <table className="data-table">
@@ -425,7 +420,6 @@ function AdminPanel({ books, loans, reservations, users, currentUser, onRefresh,
         </div>
       )}
 
-      {/* SEKME 4: YENİ KİŞİ KAYIT ETME & KULLANICI LİSTESİ */}
       {activeTab === 'users' && (
         <>
           <form className="admin-form-card" onSubmit={handleCreateUser}>
@@ -455,13 +449,7 @@ function AdminPanel({ books, loans, reservations, users, currentUser, onRefresh,
               <select
                 value={newUser.role}
                 onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
-                style={{
-                  padding: '9px 12px',
-                  border: '1px solid #cfc1ae',
-                  borderRadius: '8px',
-                  backgroundColor: '#ffffff',
-                  fontFamily: 'inherit',
-                }}
+                className="form-select"
               >
                 <option value="user">Öğrenci / Üye</option>
                 <option value="admin">Admin (Yönetici)</option>

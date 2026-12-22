@@ -46,11 +46,10 @@ function MyLoans({ loans, reservations, currentUser, onRefresh, showAlert }) {
         </div>
       </div>
 
-      {/* 7 Günlük Geç Teslim Cezası Bildirim Kutusu */}
       {isSuspended && (
         <div className="notification-banner">
           <h4>Geç Teslim Kısıtlaması Aktif (7 Gün Ceza Süresi)</h4>
-          <p style={{ color: '#6b261e', fontSize: '0.92rem' }}>
+          <p>
             Önceki bir kitabı son iade tarihinden sonra teslim ettiğiniz için hesabınıza 7 günlük ödünç alma
             kısıtlaması uygulanmıştır. <strong>{currentUser.suspended_until}</strong> tarihinden itibaren
             tekrar kitap ödünç alabilirsiniz.
@@ -58,7 +57,6 @@ function MyLoans({ loans, reservations, currentUser, onRefresh, showAlert }) {
         </div>
       )}
 
-      {/* Yaklaşan veya Gecikmiş İade Bildirimleri */}
       {upcomingOrOverdue.length > 0 && (
         <div className="notification-banner">
           <h4>Teslim Tarihi Hatırlatması (Geç Teslimde 7 Gün Kısıtlama Uygulanır)</h4>
@@ -80,7 +78,6 @@ function MyLoans({ loans, reservations, currentUser, onRefresh, showAlert }) {
         </div>
       )}
 
-      {/* Aktif Ödünçler */}
       <h3 className="sub-heading">Şu An Okuduğum Kitaplar ({activeLoans.length})</h3>
       {activeLoans.length === 0 ? (
         <div className="empty-state">Şu an üzerinizde ödünç alınmış aktif bir kitap bulunmuyor.</div>
@@ -128,7 +125,6 @@ function MyLoans({ loans, reservations, currentUser, onRefresh, showAlert }) {
         </div>
       )}
 
-      {/* Rezervasyonlar (Hold) */}
       <h3 className="sub-heading">Rezervasyon Taleplerim ({myReservations.length})</h3>
       {myReservations.length === 0 ? (
         <p className="muted-text">Aktif bir rezervasyon sıranız bulunmuyor.</p>
@@ -157,7 +153,6 @@ function MyLoans({ loans, reservations, currentUser, onRefresh, showAlert }) {
         </div>
       )}
 
-      {/* Geçmiş İade Kayıtları */}
       <h3 className="sub-heading">Geçmiş Okuma Kayıtlarım ({pastLoans.length})</h3>
       {pastLoans.length === 0 ? (
         <p className="muted-text">Henüz iade edilmiş kitap geçmişiniz yok.</p>

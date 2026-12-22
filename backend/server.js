@@ -375,6 +375,7 @@ async function initDatabase() {
     );
   `);
 
+  // Eski veritabanında sütun zaten varsa ALTER hata verir; yoksayılır.
   try { db.run('ALTER TABLE users ADD COLUMN suspended_until TEXT'); } catch (e) {}
   try { db.run('ALTER TABLE users ADD COLUMN security_question TEXT'); } catch (e) {}
   try { db.run('ALTER TABLE users ADD COLUMN security_answer TEXT'); } catch (e) {}
@@ -433,7 +434,6 @@ async function initDatabase() {
   saveDatabase();
 }
 
-// --- AUTH & GÜVENLİK SORUSU İLE ŞİFRE İŞLEMLERİ ---
 app.post('/api/signup', (req, res) => {
   const { full_name, email, password, security_question, security_answer } = req.body;
   if (!full_name || !email || !password || !security_question || !security_answer) {
@@ -505,7 +505,6 @@ app.post('/api/signin', (req, res) => {
   res.json(users[0]);
 });
 
-// 1. Adım: E-posta adresine kayıtlı güvenlik sorusunu getir
 app.post('/api/forgot-password/question', (req, res) => {
   const { email } = req.body;
   if (!email) {
@@ -523,7 +522,6 @@ app.post('/api/forgot-password/question', (req, res) => {
   });
 });
 
-// 2. Adım: Güvenlik sorusunun cevabını doğrula ve yeni şifreyi kaydet
 app.post('/api/forgot-password', (req, res) => {
   const { email, security_answer, new_password } = req.body;
   if (!email || !security_answer || !new_password || new_password.length < 4) {
@@ -543,7 +541,6 @@ app.post('/api/forgot-password', (req, res) => {
   res.json({ message: 'Güvenlik sorusu doğrulandı ve yeni şifreniz kaydedildi. Şimdi giriş yapabilirsiniz.' });
 });
 
-// Giriş yapmış kullanıcı için Şifre Değiştirme
 app.post('/api/change-password', (req, res) => {
   const { user_id, current_password, new_password } = req.body;
   if (!user_id || !current_password || !new_password || new_password.length < 4) {
@@ -561,7 +558,6 @@ app.post('/api/change-password', (req, res) => {
   res.json({ message: 'Şifreniz başarıyla güncellendi.' });
 });
 
-// --- BOOKS CRUD ---
 app.get('/api/books', (req, res) => {
   const books = queryAll('SELECT * FROM books ORDER BY id ASC');
   res.json(books);
@@ -629,7 +625,6 @@ app.delete('/api/books/:id', (req, res) => {
   res.json({ message: 'Kitap silindi.' });
 });
 
-// --- BORROW, RETURN & 7 GÜNLÜK GEÇ TESLİM KISITLAMASI ---
 app.post('/api/borrow', (req, res) => {
   const { user_id, book_id } = req.body;
 
@@ -748,7 +743,6 @@ app.post('/api/reserve', (req, res) => {
   res.json({ message: 'Rezervasyon (Hold) talebiniz alındı.' });
 });
 
-// --- LISTS ---
 app.get('/api/loans', (req, res) => {
   const loans = queryAll(`
     SELECT loans.*, books.title AS book_title, books.author AS book_author, books.category AS book_category,

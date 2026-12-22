@@ -6,7 +6,7 @@
 
 body {
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #f5efe6; /* Sıcak sakinleştirici nude zemin */
+  background-color: #f5efe6;
   color: #1f2922;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -22,7 +22,6 @@ h1, h2, h3, .brand-badge, .brand-logo {
   flex-direction: column;
 }
 
-/* NAVBAR - KOYU ORMAN YEŞİLİ & NUDE UYUMU */
 .navbar {
   background-color: #163023;
   color: #f5efe6;
@@ -314,6 +313,55 @@ h1, h2, h3, .brand-badge, .brand-logo {
   color: #f5efe6;
 }
 
+.auth-tabs-three {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.auth-inline {
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+  font-size: 0.85rem;
+}
+
+.auth-inline-error {
+  background-color: #fdecea;
+  border: 1px solid #e0a8a3;
+  color: #8a231c;
+}
+
+.auth-inline-success {
+  background-color: #eaf5ee;
+  border: 1px solid #9ab5a6;
+  color: #1b3b2b;
+}
+
+.auth-form select.question-select {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+}
+
+.security-question-box {
+  background-color: #eef4f0;
+  border: 1px solid #9ab5a6;
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 14px;
+  font-size: 0.86rem;
+  color: #1b3b2b;
+}
+
+.security-question-label {
+  font-size: 0.76rem;
+  color: #58685d;
+  margin-bottom: 4px;
+}
+
+.btn-stack {
+  margin-top: 8px;
+}
+
 .auth-form .form-group {
   margin-bottom: 14px;
 }
@@ -549,7 +597,6 @@ h1, h2, h3, .brand-badge, .brand-logo {
   font-weight: 700;
 }
 
-/* TAM KAPAK FOTOĞRAFI ÇERÇEVESİ (KESİLMEDEN TAM GÖRÜNÜM) */
 .book-cover-frame {
   background: linear-gradient(145deg, #ebe0d0, #dfd3c3);
   border-radius: 10px;
@@ -631,6 +678,55 @@ h1, h2, h3, .brand-badge, .brand-logo {
 .fallback-author {
   font-size: 0.76rem;
   opacity: 0.9;
+}
+
+.fallback-inner {
+  border-radius: 6px;
+  padding: 12px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.fallback-inner-small {
+  padding: 4px;
+}
+
+.cover-theme-0 {
+  background: linear-gradient(155deg, #163023 0%, #274e3b 100%);
+  color: #f5efe6;
+}
+
+.cover-theme-0 .fallback-inner {
+  border: 1px solid #d6c5ae;
+}
+
+.cover-theme-1 {
+  background: linear-gradient(155deg, #3e2f26 0%, #634b3d 100%);
+  color: #fbf8f3;
+}
+
+.cover-theme-1 .fallback-inner {
+  border: 1px solid #e6d7c3;
+}
+
+.cover-theme-2 {
+  background: linear-gradient(155deg, #1f3d32 0%, #355e4f 100%);
+  color: #f5efe6;
+}
+
+.cover-theme-2 .fallback-inner {
+  border: 1px solid #dfd0ba;
+}
+
+.cover-theme-3 {
+  background: linear-gradient(155deg, #4f3a2e 0%, #7a5c49 100%);
+  color: #fbf8f3;
+}
+
+.cover-theme-3 .fallback-inner {
+  border: 1px solid #eadccf;
 }
 
 /* ÜST KATEGORİ SEKMELERİ VE ARAMA */
@@ -952,7 +1048,6 @@ h1, h2, h3, .brand-badge, .brand-logo {
   flex-wrap: wrap;
 }
 
-/* GERÇEK İLK İKİ SAYFA KİTAP OKUYUCUSU */
 .reader-modal-card {
   background-color: #1b3b2b;
   color: #f5efe6;
@@ -999,7 +1094,7 @@ h1, h2, h3, .brand-badge, .brand-logo {
 }
 
 .reader-paper {
-  background-color: #fcf7ee; /* Gerçek kitap sayfası kâğıt tonu */
+  background-color: #fcf7ee;
   color: #26201a;
   border-radius: 12px;
   padding: 28px 34px;
@@ -1071,6 +1166,23 @@ h1, h2, h3, .brand-badge, .brand-logo {
   font-size: 0.92rem;
 }
 
+.section-header.list-header {
+  margin-top: 28px;
+  margin-bottom: 14px;
+}
+
+.section-header .sub-heading {
+  margin: 0;
+}
+
+.member-search {
+  padding: 8px 14px;
+  border: 1px solid #cfc1ae;
+  border-radius: 8px;
+  min-width: 250px;
+  background-color: #fff;
+}
+
 .notification-banner {
   background-color: #f7ece8;
   border-left: 5px solid #9e3f33;
@@ -1082,6 +1194,11 @@ h1, h2, h3, .brand-badge, .brand-logo {
 .notification-banner h4 {
   color: #7d2e24;
   margin-bottom: 8px;
+}
+
+.notification-banner p {
+  color: #6b261e;
+  font-size: 0.92rem;
 }
 
 .notification-banner ul {
@@ -1195,7 +1312,8 @@ h1, h2, h3, .brand-badge, .brand-logo {
   gap: 10px;
 }
 
-.form-grid input {
+.form-grid input,
+.form-select {
   padding: 9px 12px;
   border: 1px solid #cfc1ae;
   background-color: #ffffff;
@@ -1214,6 +1332,10 @@ h1, h2, h3, .brand-badge, .brand-logo {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 14px;
   margin-bottom: 20px;
+}
+
+.kpi-row-three {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .kpi-card {
@@ -1253,7 +1375,6 @@ h1, h2, h3, .brand-badge, .brand-logo {
   margin-bottom: 16px;
 }
 
-/* MODAL (POP-UP UYARI SİSTEMİ) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1273,10 +1394,6 @@ h1, h2, h3, .brand-badge, .brand-logo {
   padding: 26px;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
   border-top: 6px solid #1b3b2b;
-}
-
-.modal-success {
-  border-top-color: #1b3b2b;
 }
 
 .modal-error {

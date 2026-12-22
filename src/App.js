@@ -18,8 +18,6 @@ function App() {
   const [reservations, setReservations] = useState([]);
   const [users, setUsers] = useState([]);
   const [alertInfo, setAlertInfo] = useState(null);
-
-  // Şifre Değiştirme Modalı State
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [pwdForm, setPwdForm] = useState({
     current_password: '',
@@ -166,7 +164,6 @@ function App() {
         </>
       )}
 
-      {/* ŞİFRE DEĞİŞTİRME MODALI */}
       {showChangePassword && (
         <div className="modal-backdrop" onClick={() => setShowChangePassword(false)}>
           <div className="modal-card modal-confirm" onClick={(e) => e.stopPropagation()}>

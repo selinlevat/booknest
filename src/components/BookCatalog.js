@@ -4,13 +4,7 @@ import { api } from '../services/api';
 function BookCover({ book, size = 'normal' }) {
   const [imgFailed, setImgFailed] = useState(false);
 
-  const coverThemes = [
-    { bg: 'linear-gradient(155deg, #163023 0%, #274e3b 100%)', border: '#d6c5ae', text: '#f5efe6' },
-    { bg: 'linear-gradient(155deg, #3e2f26 0%, #634b3d 100%)', border: '#e6d7c3', text: '#fbf8f3' },
-    { bg: 'linear-gradient(155deg, #1f3d32 0%, #355e4f 100%)', border: '#dfd0ba', text: '#f5efe6' },
-    { bg: 'linear-gradient(155deg, #4f3a2e 0%, #7a5c49 100%)', border: '#eadccf', text: '#fbf8f3' },
-  ];
-  const theme = coverThemes[book.id % coverThemes.length];
+  const themeIndex = book.id % 4;
 
   const handleImageLoad = (e) => {
     if (e.target.naturalWidth <= 1 || e.target.naturalHeight <= 1) {
@@ -25,21 +19,8 @@ function BookCover({ book, size = 'normal' }) {
 
   if (imgFailed) {
     return (
-      <div
-        className={`book-cover-fallback cover-${size}`}
-        style={{ background: theme.bg, color: theme.text }}
-      >
-        <div
-          style={{
-            border: `1px solid ${theme.border}`,
-            borderRadius: '6px',
-            padding: size === 'small' ? '4px' : '12px',
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
+      <div className={`book-cover-fallback cover-${size} cover-theme-${themeIndex}`}>
+        <div className={size === 'small' ? 'fallback-inner fallback-inner-small' : 'fallback-inner'}>
           <span className="fallback-cat">{book.category}</span>
           <strong className="fallback-title">{book.title}</strong>
           <span className="fallback-author">{book.author}</span>
@@ -68,7 +49,6 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
   const [alternativeFor, setAlternativeFor] = useState(null);
   const [selectedBookDetail, setSelectedBookDetail] = useState(null);
   const [readingBook, setReadingBook] = useState(null);
-  // 'about' = Arka Kapak / Kitap Hakkında Ön Bilgilendirme, 1 = Sayfa 1, 2 = Sayfa 2
   const [readerTab, setReaderTab] = useState('about');
 
   const categoryNames = ['Tümü', ...new Set(books.map((b) => b.category))];
@@ -170,7 +150,6 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
 
   return (
     <section className="page-section">
-      {/* Koyu Yeşil & Nude Kurumsal Karşılama Alanı */}
       <div className="hero-banner">
         <div className="hero-text">
           <span className="hero-eyebrow">BOOKNEST OKUMA SALONU & ARŞİVİ</span>
@@ -196,7 +175,6 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
         </div>
       </div>
 
-      {/* Canlı En Çok Okunan Kitaplar Vitrini */}
       {topReadBooks.length > 0 && (
         <div className="popular-section">
           <div className="popular-header">
@@ -232,7 +210,6 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
         </div>
       )}
 
-      {/* Üst Kategori Sekmeleri ve Arama */}
       <div className="catalog-toolbar">
         <div className="category-pills-row">
           {categoryNames.map((cat) => (
@@ -266,7 +243,6 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
         </div>
       </div>
 
-      {/* Alternatif Kitaplar Paneli */}
       {alternativeFor && (
         <div className="alternative-box">
           <div className="alternative-header">
@@ -298,7 +274,6 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
         </div>
       )}
 
-      {/* Kitap Kartları Koleksiyonu */}
       {filteredBooks.length === 0 ? (
         <div className="empty-state">Seçili kategori veya arama kriterine uygun kitap bulunamadı.</div>
       ) : (
@@ -370,7 +345,6 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
         </div>
       )}
 
-      {/* KİTAP DETAY MODALI */}
       {selectedBookDetail && (
         <div className="modal-backdrop" onClick={() => setSelectedBookDetail(null)}>
           <div className="detail-modal-card" onClick={(e) => e.stopPropagation()}>
@@ -452,7 +426,6 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
         </div>
       )}
 
-      {/* ÖN BİLGİLENDİRME (ARKA KAPAK) & İLK İKİ SAYFA OKUYUCU MODALI */}
       {readingBook && (
         <div className="modal-backdrop" onClick={() => setReadingBook(null)}>
           <div className="reader-modal-card" onClick={(e) => e.stopPropagation()}>
