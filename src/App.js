@@ -33,6 +33,7 @@ function App() {
     new_password: '',
     confirm_password: '',
   });
+  const [notifiedReservationIds, setNotifiedReservationIds] = useState([]);
 
   useEffect(() => {
     try {
@@ -77,9 +78,30 @@ function App() {
     }
   }, [currentUser, loadAllData]);
 
+  useEffect(() => {
+    if (!currentUser || reservations.length === 0) return;
+
+    const readyRes = reservations.find(
+      (r) =>
+        Number(r.user_id) === Number(currentUser.id) &&
+        r.status === 'ready' &&
+        !notifiedReservationIds.includes(r.id)
+    );
+
+    if (readyRes) {
+      setNotifiedReservationIds((prev) => [...prev, readyRes.id]);
+      setAlertInfo({
+        type: 'success',
+        title: 'Rezervasyon Sıranız Geldi!',
+        message: `Sırada beklediğiniz "${readyRes.book_title}" artık müsait! Kitap kataloğundan ödünç alabilirsiniz.`,
+      });
+    }
+  }, [currentUser, reservations, notifiedReservationIds]);
+
   const handleLogout = () => {
     setCurrentUser(null);
     setActivePage('catalog');
+    setNotifiedReservationIds([]);
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {}
