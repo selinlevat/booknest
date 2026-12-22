@@ -4,20 +4,31 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const initSqlJs = require('sql.js');
+const { EXTRA_BOOKS } = require('./extraBooks');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 const DB_PATH = path.join(__dirname, 'booknest.db');
+const SALT = 'booknest-secure-salt-2026';
 let db;
 
 function hashPassword(text) {
-  return crypto.createHash('sha256').update(text).digest('hex');
+  return crypto.scryptSync(String(text || ''), SALT, 32).toString('hex');
+}
+
+function legacyHash(text) {
+  return crypto.createHash('sha256').update(String(text || '')).digest('hex');
 }
 
 function normalizeAnswer(answer) {
   return hashPassword((answer || '').trim().toLocaleLowerCase('tr-TR'));
+}
+
+function verifySecret(plainText, storedHash, isAnswer = false) {
+  const value = isAnswer ? (plainText || '').trim().toLocaleLowerCase('tr-TR') : String(plainText || '');
+  return storedHash === hashPassword(value) || storedHash === legacyHash(value);
 }
 
 function saveDatabase() {
@@ -36,6 +47,12 @@ function queryAll(sql, params = []) {
   return rows;
 }
 
+function requireAdmin(adminId) {
+  if (!adminId) return false;
+  const admins = queryAll("SELECT id FROM users WHERE id = ? AND role = 'admin'", [Number(adminId)]);
+  return admins.length > 0;
+}
+
 const REAL_BOOKS = [
   [
     'Suç ve Ceza',
@@ -44,7 +61,7 @@ const REAL_BOOKS = [
     '9780140449136',
     5,
     4,
-    58,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780140449136-L.jpg',
     'St. Petersburg’un boğucu yaz sıcağında yoksul hukuk öğrencisi Raskolnikov’un vicdan ve adaletle hesaplaşması.',
     'BİRİNCİ KISIM — BÖLÜM I\n\nTemmuz başlarında, olağanüstü sıcak bir akşamüstü, genç bir adam S. Ara Sokağı’nda kiracı olarak kaldığı tavan arası odasından çıktı ve ağır adımlarla, adeta kararsızmış gibi K. Köprüsü’ne doğru yürümeye başladı.\n\nMerdivenlerde ev sahibesiyle karşılaşmaktan başarıyla kaçınmıştı. Tavan arası odası beş katlı büyük bir binanın tam çatısının altındaydı ve bir odadan çok bir dolabı andırıyordu. Ev sahibesi ise bir kat aşağıda, ayrı bir dairede oturuyor, ona yemek ve hizmet sağlıyordu; dolayısıyla genç adam ne zaman sokağa çıksa, kapısı her zaman ardına kadar açık duran mutfağın önünden geçmek zorundaydı.',
@@ -58,7 +75,7 @@ const REAL_BOOKS = [
     '9780141439518',
     4,
     3,
-    52,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780141439518-L.jpg',
     'Bennet ailesinin beş kızı ile gururlu Bay Darcy arasındaki toplumsal sınıf, önyargı ve aşk çatışması.',
     'BÖLÜM 1\n\nBüyük bir servete sahip bekâr bir erkeğin mutlaka bir eşe ihtiyaç duyduğu, herkesçe kabul edilen evrensel bir gerçektir.\n\nBöyle bir adamın duyguları ve görüşleri henüz hiç bilinmese bile, yeni bir muhite taşındığı an bu gerçek çevredeki ailelerin zihnine öylesine yerleşir ki, onu kendi kızlarından birinin haklı mülkü olarak görmeye başlarlar.\n\n"Sevgili Bay Bennet," dedi hanımı bir gün ona, "Netherfield Park’ın nihayet kiralandığını duydunuz mu?" Bay Bennet duymadığını söyledi.',
@@ -72,7 +89,7 @@ const REAL_BOOKS = [
     '9780140439083',
     4,
     4,
-    49,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780140439083-L.jpg',
     'Dr. John Watson ile efsanevi dedektif Sherlock Holmes’ün Baker Sokağı 221B’de başlayan ilk ortak soruşturması.',
     'BİRİNCİ BÖLÜM: BAY SHERLOCK HOLMES\n\n1878 yılında Londra Üniversitesi’nden tıp doktoru unvanımı aldım ve askeri cerrahlar için zorunlu olan kursu tamamlamak üzere Netley’e gittim. Eğitimimi bitirdikten sonra Beşinci Northumberland Piyade Alayı’na yardımcı cerrah olarak atandım.\n\nAlay o sırada Hindistan’da görev yapıyordu; ben henüz birliğime katılamadan İkinci Afgan Savaşı patlak verdi. Bombay’a ayak bastığımda birliğimin dağ geçitlerini aşarak düşman topraklarının derinliklerine ilerlediğini öğrendim.',
@@ -86,7 +103,7 @@ const REAL_BOOKS = [
     '9780553213690',
     3,
     0,
-    61,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780553213690-L.jpg',
     'Gregor Samsa’nın bir sabah kendini dev bir böceğe dönüşmüş olarak bulmasıyla başlayan varoluşsal yabancılaşma.',
     'BÖLÜM I\n\nGregor Samsa bir sabah bunaltıcı düşlerden uyandığında, kendini yatağında dev bir böceğe dönüşmüş olarak buldu. Zırh gibi sertleşmiş sırtının üzerinde yatıyordu ve başını biraz kaldırdığında, kahverengi, kubbe biçimindeki karnının yay biçiminde sert dilimlere bölünmüş olduğunu gördü; yorgan bu karnın üzerinde güçlükle duruyor, her an tamamen kayıp düşecek gibi görünüyordu.\n\nGövdesinin geri kalanıyla kıyaslandığında acınacak kadar ince olan çok sayıdaki bacağı gözlerinin önünde çaresizce titreşiyordu.',
@@ -100,7 +117,7 @@ const REAL_BOOKS = [
     '9780451419439',
     4,
     3,
-    46,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780451419439-L.jpg',
     'Kürek mahkûmu Jean Valjean’ın Piskopos Myriel’in merhametiyle değişen hayatı ve adalet arayışı.',
     'BİRİNCİ KİTAP: ADİL BİR ADAM — BÖLÜM I\n\n1815 yılında Digne Piskoposu Charles-François-Bienvenu Myriel, yetmiş beş yaşlarında, son derece sade ve merhametli bir din adamıydı. 1806 yılından beri Digne piskoposluğu görevini yürütüyordu.\n\nGöreve geldiğinin üçüncü gününde piskoposluk sarayını kasabanın daracık ve havasız hastanesiyle takas etmişti. "Burada bir hata var," demişti hastane müdürüne; "Yirmi altı hasta küçücük odalarda sıkışırken ben tek başıma altmış odalı bir sarayda oturuyorum. Evlerimizi değiştirelim."',
@@ -114,7 +131,7 @@ const REAL_BOOKS = [
     '9780141439471',
     3,
     2,
-    44,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780141439471-L.jpg',
     'Genç bilim insanı Victor Frankenstein’ın cansız maddeye yaşam verme tutkusunun trajik sonuçları.',
     'MEKTUP 1 — Bayan Saville’e, İngiltere\nSt. Petersburg, 11 Aralık 17—\n\nBu girişimin felaketle sonuçlanacağını öngören kehanetlerinle beni doldurduğun bu yerde, sağ salim ulaştığımı duyduğunda sevincine diyecek olmayacak. Buraya dün vardım ve ilk işim sevgili kız kardeşime iyi olduğuma ve bu yolculuğa duyduğum güvenin giderek arttığına dair güvence vermek oldu.\n\nŞimdiden Londra’nın kuzeyindeyim; St. Petersburg sokaklarında yürürken yanaklarıma vuran soğuk kuzey esintisi sinirlerimi dinçleştiriyor ve içimi tarifsiz bir heyecanla dolduruyor.',
@@ -128,7 +145,7 @@ const REAL_BOOKS = [
     '9780141439846',
     3,
     0,
-    47,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780141439846-L.jpg',
     'Genç avukat Jonathan Harker’ın Karpat Dağları’ndaki Kont Dracula şatosuna yaptığı ürpertici yolculuk.',
     'JONATHAN HARKER’IN GÜNLÜĞÜ (Stenoyla tutulmuştur)\n\n3 Mayıs. Bistritz. — 1 Mayıs akşamı saat 8.35’te Münih’ten ayrıldım, ertesi sabah erkenden Viyana’ya vardım; trenin saat 6.46’da gelmesi gerekiyordu ama bir saat rötar yaptı. Viyana’yı yalnızca tren penceresinden görebildiğim kadarıyla oldukça görkemli bir şehir olarak hatırlayacağım.\n\nBuda-Peşte harika bir yer; Tuna Nehri üzerinde ilerlerken iki yakadaki eski ve yeni şehirlerin ihtişamını izledik.',
@@ -142,7 +159,7 @@ const REAL_BOOKS = [
     '9780141439761',
     5,
     5,
-    41,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780141439761-L.jpg',
     'Cep saatine bakarak koşan Beyaz Tavşan’ın peşinden tavşan deliğine düşen Alice’in olağanüstü serüveni.',
     'BÖLÜM I: TAVŞAN DELİĞİNDEN AŞAĞI\n\nAlice, nehir kıyısında ablasının yanında oturmuş, yapacak hiçbir işi olmadığı için fena halde sıkılmaya başlamıştı. Bir iki kez ablasının okuduğu kitaba göz atmıştı ama kitapta ne resim vardı ne de konuşma; "Resimsiz ve konuşmasız bir kitap ne işe yarar ki?" diye düşündü Alice.\n\nSıcak hava yüzünden iyice uykusu gelmiş, papatyalardan bir taç örmeye kalksa yerinden kalkıp papatya toplamaya değip değmeyeceğini tartarken, tam o sırada pembe gözlü bir Beyaz Tavşan yanından koşarak geçti.',
@@ -156,7 +173,7 @@ const REAL_BOOKS = [
     '9780141439600',
     4,
     3,
-    39,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780141439600-L.jpg',
     'Fransız Devrimi arifesinde Londra ve Paris arasında kesişen hayatlar, fedakârlık ve yeniden doğuş.',
     'BİRİNCİ KİTAP: HAYATA DÖNÜŞ — BÖLÜM I: DÖNEM\n\nZamanların en iyisiydi, zamanların en kötüsüydü; hem bilgelik çağıydı hem akılsızlık çağı; hem inanç devriydi hem kuşku devri; hem Aydınlık mevsimiydi hem Karanlık mevsimi; hem umut baharıydı hem umutsuzluk kışı.\n\nÖnümüzde her şey vardı, önümüzde hiçbir şey yoktu; hepimiz doğrudan Cennete gidiyorduk, hepimiz doğrudan öteki yöne gidiyorduk.',
@@ -170,7 +187,7 @@ const REAL_BOOKS = [
     '9780140449266',
     3,
     2,
-    45,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780140449266-L.jpg',
     'Haksız yere İf Şatosu’na hapsedilen genç denizci Edmond Dantès’in on dört yıl sonraki büyük dönüşü.',
     'BÖLÜM 1: MARSİLYA — VARIŞ\n\n24 Şubat 1815 günü Notre-Dame de la Garde gözcüsü, İzmir, Trieste ve Napoli’den gelen üç direkli Pharaon gemisinin ufukta göründüğünü işaret etti.\n\nHer zamanki gibi liman kılavuzu hemen denize açıldı, İf Şatosu’nun yanından geçerek Morgion burnu ile Rion adası arasında gemiye bordaladı.',
@@ -184,7 +201,7 @@ const REAL_BOOKS = [
     '9780141439730',
     4,
     4,
-    37,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780141439730-L.jpg',
     'Saygın bilim insanı Dr. Henry Jekyll ile karanlık kişiliği Bay Hyde arasındaki çift ruhlu gizem.',
     'KAPININ HİKÂYESİ\n\nAvukat Bay Utterson, yüzünde hiçbir zaman bir gülümseme aydınlığı parlamayan, soğuk, konuşmada tutuk ama sevilmeye değer bir adamdı. Zayıf, uzun boylu, tozlu görünümlü ve kasvetli bir hali vardı; yine de dost meclislerinde gözlerinden insancıl bir sıcaklık okunurdu.\n\nKendisine karşı sert, başkalarına karşı ise son derece hoşgörülüydü; sık sık "Ben Kabil’in tarzını severim; bırakırım kardeşim kendi yolunda cehenneme gitsin" derdi.',
@@ -198,7 +215,7 @@ const REAL_BOOKS = [
     '9780141439976',
     3,
     3,
-    35,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780141439976-L.jpg',
     'Zamanı dördüncü boyut olarak çözen Zaman Yolcusu’nun MS 802.701 yılına yaptığı olağanüstü yolculuk.',
     'BÖLÜM I: GİRİŞ\n\nZaman Yolcusu —ona böyle hitap etmek en doğrusu olacak— bize son derece çarpıcı bir konuyu açıklıyordu. Şöminenin sıcak ateşi salonu aydınlatırken, gri gözleri parlıyor ve gümüş şamdanlardaki ışık kadehlerde yansıyordu.\n\n"Beni dikkatle dinlemelisiniz," dedi; "Okullarda size öğretilen geometrinin tamamı yanlış bir temele dayanıyor."',
@@ -212,7 +229,7 @@ const REAL_BOOKS = [
     '9780142437247',
     3,
     2,
-    33,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780142437247-L.jpg',
     'Kaptan Ahab’ın bacağını koparan efsanevi beyaz balina Moby Dick’e karşı sürdürdüğü saplantılı av.',
     'BÖLÜM 1: SERAPLAR\n\nBana İsmail deyin. Bundan birkaç yıl önce —ne kadar zaman geçtiği hiç önemli değil— kesemde pek az para ya da hiç para kalmadığında ve karada beni ilgilendiren özel bir şey bulunmadığında, biraz denize açılıp dünyanın sulu kısımlarını görmeyi düşündüm.\n\nBu benim içimdeki kasveti dağıtmanın ve kan dolaşımımı düzenlemenin en etkili yoludur.',
@@ -226,7 +243,7 @@ const REAL_BOOKS = [
     '9780141439563',
     4,
     3,
-    31,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780141439563-L.jpg',
     'Yetim çocuk Pip’in mezarlıkta karşılaştığı firari mahkûm ve gizemli bir bağışçıyla değişen kaderi.',
     'BÖLÜM I\n\nBabamın aile adı Pirrip, vaftiz adım ise Philip olduğu halde, çocuk dilim ikisini birden söylemeye dönmediği için kendime yalnızca Pip diyebilmiştim; sonunda herkes de beni Pip diye çağırmaya başladı.\n\nAnnemi ve babamı hiç görmediğim için, onlar hakkındaki ilk izlenimlerimi mezar taşlarının biçiminden edinmiştim.',
@@ -240,7 +257,7 @@ const REAL_BOOKS = [
     '9780140449129',
     3,
     2,
-    29,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780140449129-L.jpg',
     'Taşra hayatının sıradanlığından romantik hayallere sığınan Emma Bovary’nin gerçeklerle çarpışması.',
     'BİRİNCİ KISIM — BÖLÜM I\n\nEtüt odasındaydık; Müdür içeri girdi, arkasından okul üniforması giymemiş yeni bir öğrenci ile büyük bir sıra taşıyan hademe geliyordu. Uyuklayanlar uyandı ve herkes dersten bölünmüş gibi ayağa kalktı.\n\nMüdür bize oturmamızı işaret ettikten sonra etüt öğretmenine dönerek alçak sesle: "Bay Roger, size emanet ettiğim bu öğrenci beşinci sınıfa başlıyor," dedi.',
@@ -254,7 +271,7 @@ const REAL_BOOKS = [
     '9780147514011',
     4,
     4,
-    36,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780147514011-L.jpg',
     'İç Savaş yıllarında March ailesinin dört kız kardeşi Meg, Jo, Beth ve Amy’nin dayanışma dolu büyüme hikâyesi.',
     'BÖLÜM 1: HACILARI OYNAMAK\n\n"Hediyesiz Noel, Noel sayılmaz," diye homurdandı Jo, şömine önündeki halının üzerine uzanırken.\n\n"Yoksul olmak ne kötü!" diye iç çekti Meg, eski elbisesine bakarak. "Bazı kızların bir sürü güzel eşyası varken bazılarının hiçbir şeyi olmaması hiç adil değil," dedi küçük Amy burnunu çekerek.',
@@ -268,7 +285,7 @@ const REAL_BOOKS = [
     '9780143039563',
     4,
     3,
-    34,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780143039563-L.jpg',
     'Mississippi Nehri kıyısındaki St. Petersburg kasabasında afacan Tom Sawyer’ın bitmek bilmeyen maceraları.',
     'BÖLÜM I\n\n"TOM!" Yanıt yok.\n"TOM!" Yine yanıt yok.\n"Bu çocuğun başına ne geldi acaba? Seni bir elime geçirirsem Tom!" Yaşlı kadın gözlüğünü burnunun ucuna indirip odanın içinde etrafına bakındı; ardından gözlüğünün üzerinden bakarak tekrar seslendi: "Tom!"',
@@ -282,7 +299,7 @@ const REAL_BOOKS = [
     '9780141439822',
     3,
     3,
-    32,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780141439822-L.jpg',
     'Bir gemi kazasından sağ kurtulup ıssız bir adada yirmi sekiz yıl boyunca tek başına yaşam kuran denizcinin günlüğü.',
     'BÖLÜM I: DENİZE AÇILIŞ\n\n1632 yılında York şehrinde, aslında o bölgenin yerlisi olmayan saygın bir ailenin çocuğu olarak dünyaya geldim. Babam Bremen’den gelip önce Hull’a yerleşmiş, ticarette hatırı sayılır bir servet edindikten sonra York’a taşınmıştı.\n\nİki ağabeyim vardı; biri Flandre’de İspanyollarla yapılan savaşta hayatını kaybetmişti, diğerinin akıbetini ise hiç öğrenemedik.',
@@ -296,7 +313,7 @@ const REAL_BOOKS = [
     '9780140447934',
     3,
     2,
-    40,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780140447934-L.jpg',
     'Napolyon savaşları gölgesinde Rus aristokrasisinin, Rostov ve Bolkonski ailelerinin epik panoraması.',
     'BİRİNCİ KİTAP — BÖLÜM I\n\n"Eh, Prens, artık Cenova ve Lucca da Buonaparte ailesinin birer malikânesi haline geldi. Ama sizi uyarayım, eğer bana bunun savaş anlamına gelmediğini söylerseniz, eğer bu Deccal’in bütün kötülüklerini savunmaya kalkarsanız, artık sizi tanımam, artık dostum değilsiniz!"\n\n1805 yılının Temmuz ayında, İmparatoriçe Mariya Fyodorovna’nın nedimesi Anna Pavlovna Scherer, Prens Vasili’yi bu sözlerle karşıladı.',
@@ -310,12 +327,222 @@ const REAL_BOOKS = [
     '9780140443530',
     3,
     3,
-    30,
+    0,
     'https://covers.openlibrary.org/b/isbn/9780140443530-L.jpg',
     'Genç Félix de Vandenesse’in Francheville şatosunda karşılaştığı Kontes Henriette’e duyduğu derin ve saf sevgi.',
     'BİRİNCİ BÖLÜM: İKİ ÇOCUKLUK\n\nKontes Natalie de Manerville’e\n\nİsteğine boyun eğiyorum. Sevgili bir kadının ayrıcalığı, en kurnaz mantıktan bile daha fazla soru sormayı ve daha fazla yanıt almayı bilmektir. Bir erkeğin yüreğinde geçmişin kıvrımlarını ararken hiçbir kadın senin kadar sabırlı ve derin değildir.\n\nSana hiç kimseye açmadığım en gizli anılarımı, beni ben yapan o ilk yılları bütün çıplaklığıyla yazacağım.',
     'Çocukluğumun en tatlı hatıralarını hangi noktada aramalıyım? Yatılı okulda mı, yoksa annemin soğuk bakışları altında ezildiğim Tours’daki evimizde mi?\n\nTa ki Francheville’de bir balo gecesi, omuzları beyaz bir zambak gibi parlayan Kontes de Mortsauf ile karşılaşıncaya dek sevginin ne olduğunu hiç bilmemiştim.',
     'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nHonoré de Balzac’ın İnsanlık Komedyası serisinin en lirik romanlarından biri olan Vadideki Zambak (1836), Loire Vadisi’nin dingin doğası eşliğinde platonik aşk, sadakat ve görev duygusu arasındaki çatışmayı işler.\n\nOkuma Rehberi: Félix de Vandenesse’in uzun bir itiraf mektubu biçiminde kaleme aldığı eser, duygusal derinliği ve doğa betimlemeleriyle öne çıkar.'
+  ],
+  [
+    'Divânu Lugâti’t-Türk',
+    'Kâşgarlı Mahmud',
+    'Nadir Eserler',
+    '9789751610011',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610011-L.jpg',
+    'Türk dilinin bilinen en eski sözlüğü ve ansiklopedik kültür hazinesi (tek nüsha özel arşiv kopyası).',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\n1072–1074 yılları arasında Bağdat’ta kaleme alınan Divânu Lugâti’t-Türk, Türkçenin zenginliğini, lehçelerini, atasözlerini ve dönemin kültürel yaşamını Arapça açıklamalarla kayda geçiren eşsiz bir başvuru eseridir. Nadir eser statüsünde olduğundan kütüphanemizde yalnızca 1 adet bulunmaktadır.'
+  ],
+  [
+    'Kutadgu Bilig',
+    'Yusuf Has Hâcib',
+    'Nadir Eserler',
+    '9789751610028',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610028-L.jpg',
+    'Mutluluk veren bilgi anlamına gelen, devlet yönetimi ve ahlak üzerine yazılmış ilk büyük İslami Türk eseri.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\n1069 yılında Balasagunlu Yusuf Has Hâcib tarafından kaleme alınan eser, adalet (Kün Togdı), saadet (Ay Toldı), akıl (Ögdülmiş) ve kanaat (Odgurmış) kavramlarını dört sembolik karakter üzerinden tartışır. Tek nüsha nadir eserdir.'
+  ],
+  [
+    'Kitâb-ı Bahriye',
+    'Pîrî Reis',
+    'Nadir Eserler',
+    '9789751700033',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751700033-L.jpg',
+    'Akdeniz limanları, adaları ve denizcilik rotalarını ayrıntılı haritalarla anlatan ünlü denizcilik kitabı.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nOsmanlı denizcisi ve haritacısı Pîrî Reis’in 16. yüzyılda tamamladığı Kitâb-ı Bahriye, döneminin en ileri kartografya ve coğrafya kaynaklarından biridir. Kütüphane envanterinde yalnızca 1 nüsha yer almaktadır.'
+  ],
+  [
+    'Cihannümâ',
+    'Kâtip Çelebi',
+    'Nadir Eserler',
+    '9789751610042',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610042-L.jpg',
+    'Doğu ve Batı coğrafya kaynaklarını birleştiren, Osmanlı bilim tarihinin dönüm noktası niteliğindeki atlas ve coğrafya eseri.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nKâtip Çelebi’nin 17. yüzyılda kaleme aldığı ve İbrahim Müteferrika matbaasında basılan Cihannümâ, dünya coğrafyasını sistematik bir bakışla sunar. Tek kopya olarak özel koleksiyonda korunmaktadır.'
+  ],
+  [
+    'Seyahatnâme (Seçme Tıpkıbasım)',
+    'Evliya Çelebi',
+    'Nadir Eserler',
+    '9789750800055',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789750800055-L.jpg',
+    '17. yüzyıl Osmanlı coğrafyasını, şehir kültürünü ve gündelik yaşamını aktaran eşsiz gezi yazıları seçkisi.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nEvliya Çelebi’nin kırk yılı aşkın süren yolculuklarının ürünü olan Seyahatnâme’den derlenen özel tıpkıbasım nüshadır. Kütüphanede yalnızca 1 adet bulunduğundan aynı anda tek bir üyeye ödünç verilebilir.'
+  ],
+  [
+    'Kânûn fi’t-Tıb (Tıp Kanunu)',
+    'İbn-i Sînâ',
+    'Nadir Eserler',
+    '9789751610066',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610066-L.jpg',
+    'Yüzyıllar boyunca Avrupa ve İslam dünyası tıp okullarında temel ders kitabı olarak okutulan büyük tıp ansiklopedisi.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nİbn-i Sînâ’nın 11. yüzyılda tamamladığı Kânûn fi’t-Tıb, anatomiden farmakolojiye kadar tıp bilimini sistematik şekilde düzenleyen temel eserdir. Tek nüsha nadir eserdir.'
+  ],
+  [
+    'Mukaddime (Özel Arşiv Baskı)',
+    'İbn Haldun',
+    'Nadir Eserler',
+    '9789750800079',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789750800079-L.jpg',
+    'Tarih felsefesi, sosyoloji ve iktisat bilimlerinin kurucu metni sayılan başyapıt.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nİbn Haldun’un 1377 yılında kaleme aldığı Mukaddime, toplumların yükseliş ve çöküş dinamiklerini asabiyet kavramı etrafında analiz eder. Nadir eser rafında tek kopyadır.'
+  ],
+  [
+    'Nutuk (1927 İlk Baskı Tıpkıbasım)',
+    'Mustafa Kemal Atatürk',
+    'Nadir Eserler',
+    '9789751610080',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610080-L.jpg',
+    'Kurtuluş Savaşı ve Cumhuriyet’in kuruluş sürecini belgeleyen 1927 tarihli özel tıpkıbasım nüsha.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nMustafa Kemal Atatürk tarafından 15–20 Ekim 1927 tarihlerinde okunan Büyük Söylev’in özel arşiv tıpkıbasımıdır. Kütüphanemizde yalnızca 1 adet yer almaktadır.'
+  ],
+  [
+    'Kamus-ı Türkî',
+    'Şemseddin Sâmî',
+    'Nadir Eserler',
+    '9789751610097',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610097-L.jpg',
+    'Modern Türkçe sözlükçülüğün temel taşı kabul edilen tarihi sözlük.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\n1901 yılında yayımlanan Kamus-ı Türkî, Türkçenin köken ve anlam zenginliğini sistematik olarak ortaya koyan ilk kapsamlı sözlüklerdendir. Tek nüsha nadir eserdir.'
+  ],
+  [
+    'Lügât-ı Nâcî',
+    'Muallim Nâcî',
+    'Nadir Eserler',
+    '9789751610103',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610103-L.jpg',
+    'Osmanlı Türkçesi edebiyat metinlerini anlamak için hazırlanan klasik dönem sözlüğü.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nMuallim Nâcî’nin kaleme aldığı bu tarihi sözlük, özellikle 19. yüzyıl edebiyat eserlerinin incelenmesinde başvurulan tek nüsha bir arşiv kaynağıdır.'
+  ],
+  [
+    'Mektubat (Özel Cilt)',
+    'İmam-ı Rabbânî',
+    'Nadir Eserler',
+    '9789751610110',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610110-L.jpg',
+    'İslam düşünce ve tasavvuf tarihinin önemli mektuplarını bir araya getiren özel ciltli baskı.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nKütüphanemizin nadir eserler bölümünde muhafaza edilen bu özel ciltli baskıdan yalnızca 1 adet bulunmaktadır.'
+  ],
+  [
+    'Tarih-i Nâimâ',
+    'Mustafa Nâimâ',
+    'Nadir Eserler',
+    '9789751610127',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610127-L.jpg',
+    'Osmanlı Devleti’nin ilk resmî vakanüvisi tarafından kaleme alınan 17. yüzyıl tarih kroniği.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\n1591–1659 yılları arasındaki Osmanlı siyasi ve toplumsal olaylarını dönemin tanıklıklarıyla aktaran önemli bir kaynak eserdir. Tek nüshadır.'
+  ],
+  [
+    'Mîzânü’l-Hak',
+    'Kâtip Çelebi',
+    'Nadir Eserler',
+    '9789751610134',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610134-L.jpg',
+    '17. yüzyıl düşünce dünyasındaki tartışmalı meseleleri akıl ve itidal çizgisinde ele alan risale.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nKâtip Çelebi’nin son eseri olan Mîzânü’l-Hak, hoşgörü ve eleştirel düşünme kültürünün Osmanlı literatüründeki seçkin örneklerindendir. Tek kopya olarak ödünç verilir.'
+  ],
+  [
+    'Sefâretnâme (Paris 1720)',
+    'Yirmisekiz Çelebi Mehmed Efendi',
+    'Nadir Eserler',
+    '9789751610141',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610141-L.jpg',
+    'Lâle Devri’nde Fransa’ya gönderilen elçinin Batı dünyası üzerine gözlemlerini içeren tarihi rapor.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\n1720–1721 Paris elçiliği sırasında kaleme alınan bu eser, Osmanlı’nın Avrupa ile kurduğu ilk modern kültürel temasların canlı bir belgesidir. Tek nüshadır.'
+  ],
+  [
+    'Osmanlı Mimari Çizimleri Albümü',
+    'Sedat Hakkı Eldem (Der.)',
+    'Nadir Eserler',
+    '9789751610158',
+    1,
+    1,
+    0,
+    'https://covers.openlibrary.org/b/isbn/9789751610158-L.jpg',
+    'Geleneksel Türk evleri ve klasik dönem kamu yapılarının rölöve ve cephe çizimlerini içeren büyük boy albüm.',
+    '',
+    '',
+    'KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\nMimarlık ve sanat tarihi öğrencileri için kaynak niteliğinde hazırlanan özel baskı albümdür. Kütüphane envanterinde yalnızca 1 adet bulunmaktadır.'
   ]
 ];
 
@@ -371,19 +598,29 @@ async function initDatabase() {
       user_id INTEGER NOT NULL,
       book_id INTEGER NOT NULL,
       created_at TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'waiting'
+      status TEXT NOT NULL DEFAULT 'waiting',
+      notified_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      book_id INTEGER NOT NULL,
+      rating INTEGER NOT NULL,
+      comment TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS favorites (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      book_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(user_id, book_id)
     );
   `);
 
-  // Eski veritabanında sütun zaten varsa ALTER hata verir; yoksayılır.
-  try { db.run('ALTER TABLE users ADD COLUMN suspended_until TEXT'); } catch (e) {}
-  try { db.run('ALTER TABLE users ADD COLUMN security_question TEXT'); } catch (e) {}
-  try { db.run('ALTER TABLE users ADD COLUMN security_answer TEXT'); } catch (e) {}
-  try { db.run('ALTER TABLE books ADD COLUMN cover_url TEXT'); } catch (e) {}
-  try { db.run('ALTER TABLE books ADD COLUMN description TEXT'); } catch (e) {}
-  try { db.run('ALTER TABLE books ADD COLUMN page_one TEXT'); } catch (e) {}
-  try { db.run('ALTER TABLE books ADD COLUMN page_two TEXT'); } catch (e) {}
-  try { db.run('ALTER TABLE books ADD COLUMN back_cover TEXT'); } catch (e) {}
+  try { db.run('ALTER TABLE reservations ADD COLUMN notified_at TEXT'); } catch (e) {}
 
   const defaultQuestion = 'En sevdiğiniz kitap türü nedir?';
   const defaultAnswerHash = normalizeAnswer('klasik');
@@ -398,14 +635,9 @@ async function initDatabase() {
       'INSERT INTO users (full_name, email, password, role, suspended_until, security_question, security_answer) VALUES (?, ?, ?, ?, NULL, ?, ?)',
       ['Ayşe Yılmaz', 'user@booknest.com', hashPassword('user123'), 'user', defaultQuestion, defaultAnswerHash]
     );
-  } else {
-    db.run(
-      'UPDATE users SET security_question = ?, security_answer = ? WHERE security_question IS NULL OR security_answer IS NULL',
-      [defaultQuestion, defaultAnswerHash]
-    );
   }
 
-  for (const b of REAL_BOOKS) {
+  for (const b of [...REAL_BOOKS, ...EXTRA_BOOKS]) {
     const found = queryAll('SELECT id FROM books WHERE title = ?', [b[0]]);
     if (found.length > 0) {
       db.run(
@@ -414,22 +646,18 @@ async function initDatabase() {
       );
     } else {
       db.run(
-        'INSERT INTO books (title, author, category, isbn, total_copies, available_copies, borrow_count, cover_url, description, page_one, page_two, back_cover) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        b
+        'INSERT INTO books (title, author, category, isbn, total_copies, available_copies, borrow_count, cover_url, description, page_one, page_two, back_cover) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)',
+        [b[0], b[1], b[2], b[3], b[4], b[5], b[7], b[8], b[9], b[10], b[11]]
       );
     }
   }
 
-  const existingLoans = queryAll('SELECT COUNT(*) as count FROM loans');
-  if (existingLoans[0].count === 0) {
-    const today = new Date();
-    const twoDaysLater = new Date(today);
-    twoDaysLater.setDate(today.getDate() + 2);
-    db.run(
-      'INSERT INTO loans (user_id, book_id, borrow_date, due_date, status) VALUES (?, ?, ?, ?, ?)',
-      [2, 1, today.toISOString().split('T')[0], twoDaysLater.toISOString().split('T')[0], 'active']
-    );
-  }
+  db.run(`
+    UPDATE books
+    SET borrow_count = (
+      SELECT COUNT(*) FROM loans WHERE loans.book_id = books.id
+    )
+  `);
 
   saveDatabase();
 }
@@ -437,7 +665,7 @@ async function initDatabase() {
 app.post('/api/signup', (req, res) => {
   const { full_name, email, password, security_question, security_answer } = req.body;
   if (!full_name || !email || !password || !security_question || !security_answer) {
-    return res.status(400).json({ error: 'Lütfen ad soyad, e-posta, şifre ve güvenlik sorusu alanlarını eksiksiz doldurun.' });
+    return res.status(400).json({ error: 'Lütfen tüm alanları eksiksiz doldurun.' });
   }
   const existing = queryAll('SELECT id FROM users WHERE LOWER(email) = ?', [email.trim().toLowerCase()]);
   if (existing.length > 0) {
@@ -445,14 +673,7 @@ app.post('/api/signup', (req, res) => {
   }
   db.run(
     'INSERT INTO users (full_name, email, password, role, suspended_until, security_question, security_answer) VALUES (?, ?, ?, ?, NULL, ?, ?)',
-    [
-      full_name.trim(),
-      email.trim(),
-      hashPassword(password),
-      'user',
-      security_question.trim(),
-      normalizeAnswer(security_answer),
-    ]
+    [full_name.trim(), email.trim(), hashPassword(password), 'user', security_question.trim(), normalizeAnswer(security_answer)]
   );
   saveDatabase();
   const created = queryAll('SELECT id, full_name, email, role, suspended_until FROM users WHERE LOWER(email) = ?', [
@@ -463,9 +684,8 @@ app.post('/api/signup', (req, res) => {
 
 app.post('/api/admin/users', (req, res) => {
   const { admin_id, full_name, email, password, role, security_question, security_answer } = req.body;
-  const admins = queryAll("SELECT id FROM users WHERE id = ? AND role = 'admin'", [Number(admin_id)]);
-  if (admins.length === 0) {
-    return res.status(403).json({ error: 'Yetkisiz işlem! Yeni hesap tanımlama yetkisi yalnızca yöneticilere aittir.' });
+  if (!requireAdmin(admin_id)) {
+    return res.status(403).json({ error: 'Yetkisiz işlem! Bu işlem yalnızca yöneticilere aittir.' });
   }
   if (!full_name || !email || !password) {
     return res.status(400).json({ error: 'Lütfen yeni kullanıcının tüm bilgilerini eksiksiz doldurun.' });
@@ -475,12 +695,8 @@ app.post('/api/admin/users', (req, res) => {
     return res.status(400).json({ error: 'Bu e-posta adresi sistemde zaten kayıtlı!' });
   }
   const assignedRole = role === 'admin' ? 'admin' : 'user';
-  const questionText = security_question && security_question.trim()
-    ? security_question.trim()
-    : 'En sevdiğiniz kitap türü nedir?';
-  const answerHash = security_answer && security_answer.trim()
-    ? normalizeAnswer(security_answer)
-    : normalizeAnswer('klasik');
+  const questionText = security_question && security_question.trim() ? security_question.trim() : 'En sevdiğiniz kitap türü nedir?';
+  const answerHash = security_answer && security_answer.trim() ? normalizeAnswer(security_answer) : normalizeAnswer('klasik');
 
   db.run(
     'INSERT INTO users (full_name, email, password, role, suspended_until, security_question, security_answer) VALUES (?, ?, ?, ?, NULL, ?, ?)',
@@ -496,30 +712,23 @@ app.post('/api/admin/users', (req, res) => {
 app.post('/api/signin', (req, res) => {
   const { email, password } = req.body;
   const users = queryAll(
-    'SELECT id, full_name, email, role, suspended_until FROM users WHERE LOWER(email) = ? AND password = ?',
-    [(email || '').trim().toLowerCase(), hashPassword(password || '')]
+    'SELECT id, full_name, email, password, role, suspended_until FROM users WHERE LOWER(email) = ?',
+    [(email || '').trim().toLowerCase()]
   );
-  if (users.length === 0) {
+  if (users.length === 0 || !verifySecret(password, users[0].password)) {
     return res.status(401).json({ error: 'E-posta veya şifre hatalı!' });
   }
-  res.json(users[0]);
+  const { password: _, ...safeUser } = users[0];
+  res.json(safeUser);
 });
 
 app.post('/api/forgot-password/question', (req, res) => {
   const { email } = req.body;
-  if (!email) {
-    return res.status(400).json({ error: 'Lütfen kayıtlı e-posta adresinizi girin.' });
-  }
   const users = queryAll('SELECT id, email, security_question FROM users WHERE LOWER(email) = ?', [
-    email.trim().toLowerCase(),
+    (email || '').trim().toLowerCase(),
   ]);
-  if (users.length === 0) {
-    return res.status(404).json({ error: 'Bu e-posta adresiyle kayıtlı bir hesap bulunamadı.' });
-  }
-  res.json({
-    email: users[0].email,
-    security_question: users[0].security_question || 'En sevdiğiniz kitap türü nedir?',
-  });
+  if (users.length === 0) return res.status(404).json({ error: 'Bu e-posta adresiyle kayıtlı bir hesap bulunamadı.' });
+  res.json({ email: users[0].email, security_question: users[0].security_question || 'En sevdiğiniz kitap türü nedir?' });
 });
 
 app.post('/api/forgot-password', (req, res) => {
@@ -527,30 +736,23 @@ app.post('/api/forgot-password', (req, res) => {
   if (!email || !security_answer || !new_password || new_password.length < 4) {
     return res.status(400).json({ error: 'Lütfen güvenlik sorusu cevabını ve en az 4 karakterli yeni şifrenizi girin.' });
   }
-  const users = queryAll('SELECT id, security_answer FROM users WHERE LOWER(email) = ?', [
-    email.trim().toLowerCase(),
-  ]);
-  if (users.length === 0) {
-    return res.status(404).json({ error: 'Bu e-posta adresiyle kayıtlı bir hesap bulunamadı.' });
-  }
-  if (users[0].security_answer !== normalizeAnswer(security_answer)) {
-    return res.status(401).json({ error: 'Güvenlik sorusunun cevabı hatalı! Lütfen kayıt olurken verdiğiniz cevabı girin.' });
+  const users = queryAll('SELECT id, security_answer FROM users WHERE LOWER(email) = ?', [email.trim().toLowerCase()]);
+  if (users.length === 0) return res.status(404).json({ error: 'Kullanıcı bulunamadı.' });
+  if (!verifySecret(security_answer, users[0].security_answer, true)) {
+    return res.status(401).json({ error: 'Güvenlik sorusunun cevabı hatalı!' });
   }
   db.run('UPDATE users SET password = ? WHERE id = ?', [hashPassword(new_password), users[0].id]);
   saveDatabase();
-  res.json({ message: 'Güvenlik sorusu doğrulandı ve yeni şifreniz kaydedildi. Şimdi giriş yapabilirsiniz.' });
+  res.json({ message: 'Şifreniz başarıyla sıfırlandı. Şimdi giriş yapabilirsiniz.' });
 });
 
 app.post('/api/change-password', (req, res) => {
   const { user_id, current_password, new_password } = req.body;
   if (!user_id || !current_password || !new_password || new_password.length < 4) {
-    return res.status(400).json({ error: 'Lütfen mevcut şifrenizi ve en az 4 karakterli yeni şifrenizi girin.' });
+    return res.status(400).json({ error: 'Lütfen geçerli bir yeni şifre girin.' });
   }
-  const users = queryAll('SELECT id FROM users WHERE id = ? AND password = ?', [
-    Number(user_id),
-    hashPassword(current_password),
-  ]);
-  if (users.length === 0) {
+  const users = queryAll('SELECT id, password FROM users WHERE id = ?', [Number(user_id)]);
+  if (users.length === 0 || !verifySecret(current_password, users[0].password)) {
     return res.status(401).json({ error: 'Mevcut şifreniz hatalı!' });
   }
   db.run('UPDATE users SET password = ? WHERE id = ?', [hashPassword(new_password), Number(user_id)]);
@@ -559,35 +761,31 @@ app.post('/api/change-password', (req, res) => {
 });
 
 app.get('/api/books', (req, res) => {
-  const books = queryAll('SELECT * FROM books ORDER BY id ASC');
+  const books = queryAll(`
+    SELECT b.*,
+           (SELECT COUNT(*) FROM loans l WHERE l.book_id = b.id) AS borrow_count,
+           (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.book_id = b.id) AS avg_rating,
+           (SELECT COUNT(*) FROM reviews r WHERE r.book_id = b.id) AS review_count
+    FROM books b
+    ORDER BY b.id ASC
+  `);
   res.json(books);
 });
 
 app.post('/api/books', (req, res) => {
-  const { title, author, category, isbn, total_copies, cover_url, description, page_one, page_two, back_cover } = req.body;
+  const { admin_id, title, author, category, isbn, total_copies, cover_url, description, page_one, page_two, back_cover } = req.body;
+  if (admin_id !== undefined && !requireAdmin(admin_id)) {
+    return res.status(403).json({ error: 'Yetkisiz işlem! Kitap ekleme yetkisi yöneticilere aittir.' });
+  }
   if (!title || !author || !category || !isbn || total_copies < 1) {
-    return res.status(400).json({ error: 'Tüm kitap bilgilerini eksiksiz ve geçerli girin.' });
+    return res.status(400).json({ error: 'Tüm kitap bilgilerini eksiksiz girin.' });
   }
   const cleanIsbn = isbn.replace(/[^0-9X]/gi, '');
-  const autoCover = cover_url && cover_url.trim()
-    ? cover_url.trim()
-    : `https://covers.openlibrary.org/b/isbn/${cleanIsbn}-L.jpg`;
-  const bookDesc = description && description.trim()
-    ? description.trim()
-    : `${author} tarafından kaleme alınan, ${category} kategorisindeki kütüphane eseri.`;
-  const p1 = page_one && page_one.trim()
-    ? page_one.trim()
-    : `BÖLÜM 1 — "${title}" adlı eserin giriş sayfası.\n\n${author} tarafından kaleme alınan bu eser, ${category.toLowerCase()} alanında kütüphanemize kazandırılmıştır.`;
-  const p2 = page_two && page_two.trim()
-    ? page_two.trim()
-    : `SAYFA 2 — "${title}" eserinin ikinci önizleme sayfası.\n\nKitabın tamamını okumak için kütüphane envanterinden ödünç alma işlemi yapabilirsiniz.`;
-  const backText = back_cover && back_cover.trim()
-    ? back_cover.trim()
-    : `KİTAP HAKKINDA (ARKA KAPAK ÖN BİLGİLENDİRMESİ)\n\n${author} imzasını taşıyan "${title}", ${category} kategorisinde yer alan seçkin bir eserdir. ${bookDesc}\n\nOkuma Rehberi: Eseri ödünç almadan önce ilk iki sayfasını inceleyebilir ve uygun kopya mevcutsa 14 gün süreyle kütüphanemizden temin edebilirsiniz.`;
-
+  const autoCover = cover_url && cover_url.trim() ? cover_url.trim() : `https://covers.openlibrary.org/b/isbn/${cleanIsbn}-L.jpg`;
+  const bookDesc = description && description.trim() ? description.trim() : `${author} tarafından kaleme alınan eser.`;
   db.run(
     'INSERT INTO books (title, author, category, isbn, total_copies, available_copies, borrow_count, cover_url, description, page_one, page_two, back_cover) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)',
-    [title, author, category, isbn, Number(total_copies), Number(total_copies), autoCover, bookDesc, p1, p2, backText]
+    [title, author, category, isbn, Number(total_copies), Number(total_copies), autoCover, bookDesc, page_one || '', page_two || '', back_cover || bookDesc]
   );
   saveDatabase();
   res.json({ message: 'Kitap başarıyla eklendi.' });
@@ -595,20 +793,13 @@ app.post('/api/books', (req, res) => {
 
 app.put('/api/books/:id', (req, res) => {
   const { id } = req.params;
-  const { title, author, category, isbn, total_copies, available_copies, cover_url, description } = req.body;
+  const { admin_id, title, author, category, isbn, total_copies, available_copies, cover_url, description } = req.body;
+  if (admin_id !== undefined && !requireAdmin(admin_id)) {
+    return res.status(403).json({ error: 'Yetkisiz işlem!' });
+  }
   db.run(
     'UPDATE books SET title = ?, author = ?, category = ?, isbn = ?, total_copies = ?, available_copies = ?, cover_url = ?, description = ? WHERE id = ?',
-    [
-      title,
-      author,
-      category,
-      isbn,
-      Number(total_copies),
-      Number(available_copies),
-      cover_url || '',
-      description || '',
-      Number(id),
-    ]
+    [title, author, category, isbn, Number(total_copies), Number(available_copies), cover_url || '', description || '', Number(id)]
   );
   saveDatabase();
   res.json({ message: 'Kitap güncellendi.' });
@@ -627,24 +818,20 @@ app.delete('/api/books/:id', (req, res) => {
 
 app.post('/api/borrow', (req, res) => {
   const { user_id, book_id } = req.body;
-
   const users = queryAll('SELECT id, suspended_until FROM users WHERE id = ?', [Number(user_id)]);
   if (users.length === 0) return res.status(404).json({ error: 'Kullanıcı bulunamadı.' });
 
   const todayStr = new Date().toISOString().split('T')[0];
-  const suspendedUntil = users[0].suspended_until;
-  if (suspendedUntil && todayStr < suspendedUntil) {
+  if (users[0].suspended_until && todayStr < users[0].suspended_until) {
     return res.status(403).json({
-      error: `Geç kitap teslimi nedeniyle hesabınıza 7 günlük ödünç alma kısıtlaması uygulanmıştır. ${suspendedUntil} tarihinden itibaren tekrar kitap alabilirsiniz.`,
+      error: `Geç teslim nedeniyle ${users[0].suspended_until} tarihine kadar kitap ödünç alamazsınız.`,
     });
   }
 
   const books = queryAll('SELECT * FROM books WHERE id = ?', [Number(book_id)]);
   if (books.length === 0) return res.status(404).json({ error: 'Kitap bulunamadı.' });
-
-  const book = books[0];
-  if (book.available_copies <= 0) {
-    return res.status(400).json({ error: 'Stokta uygun kopya yok! Rezervasyon yapabilir veya alternatif kitaplara bakabilirsiniz.' });
+  if (books[0].available_copies <= 0) {
+    return res.status(400).json({ error: 'Stokta uygun kopya yok!' });
   }
 
   const alreadyBorrowed = queryAll(
@@ -652,21 +839,28 @@ app.post('/api/borrow', (req, res) => {
     [Number(user_id), Number(book_id)]
   );
   if (alreadyBorrowed.length > 0) {
-    return res.status(400).json({ error: 'Bu kitabı zaten ödünç almışsınız, önce iade etmelisiniz.' });
+    return res.status(400).json({ error: 'Bu kitabı zaten ödünç almışsınız.' });
   }
 
   const dueDateObj = new Date();
   dueDateObj.setDate(dueDateObj.getDate() + 14);
   const dueDate = dueDateObj.toISOString().split('T')[0];
 
+  db.run("INSERT INTO loans (user_id, book_id, borrow_date, due_date, status) VALUES (?, ?, ?, ?, 'active')", [
+    Number(user_id),
+    Number(book_id),
+    todayStr,
+    dueDate,
+  ]);
   db.run(
-    "INSERT INTO loans (user_id, book_id, borrow_date, due_date, status) VALUES (?, ?, ?, ?, 'active')",
-    [Number(user_id), Number(book_id), todayStr, dueDate]
+    'UPDATE books SET available_copies = available_copies - 1, borrow_count = (SELECT COUNT(*) FROM loans WHERE book_id = ?) WHERE id = ?',
+    [Number(book_id), Number(book_id)]
   );
-  db.run(
-    'UPDATE books SET available_copies = available_copies - 1, borrow_count = borrow_count + 1 WHERE id = ?',
-    [Number(book_id)]
-  );
+  db.run("UPDATE reservations SET status = 'fulfilled' WHERE user_id = ? AND book_id = ? AND status IN ('waiting','ready')", [
+    Number(user_id),
+    Number(book_id),
+  ]);
+
   saveDatabase();
   res.json({ message: 'Kitap ödünç alındı.', due_date: dueDate });
 });
@@ -677,15 +871,22 @@ app.post('/api/return', (req, res) => {
   if (loans.length === 0) return res.status(404).json({ error: 'Ödünç kaydı bulunamadı.' });
 
   const loan = loans[0];
-  if (loan.status === 'returned') {
-    return res.status(400).json({ error: 'Bu kitap zaten iade edilmiş.' });
-  }
+  if (loan.status === 'returned') return res.status(400).json({ error: 'Bu kitap zaten iade edilmiş.' });
 
   const todayObj = new Date();
   const returnDate = todayObj.toISOString().split('T')[0];
 
   db.run("UPDATE loans SET status = 'returned', return_date = ? WHERE id = ?", [returnDate, Number(loan_id)]);
   db.run('UPDATE books SET available_copies = available_copies + 1 WHERE id = ?', [Number(loan.book_id)]);
+
+  // Rezervasyon otomasyonu: sırada bekleyen ilk kişiye hazır bildirimi
+  const nextRes = queryAll(
+    "SELECT id, user_id FROM reservations WHERE book_id = ? AND status = 'waiting' ORDER BY id ASC LIMIT 1",
+    [Number(loan.book_id)]
+  );
+  if (nextRes.length > 0) {
+    db.run("UPDATE reservations SET status = 'ready', notified_at = ? WHERE id = ?", [returnDate, nextRes[0].id]);
+  }
 
   let isLate = false;
   let suspendedUntil = null;
@@ -694,24 +895,17 @@ app.post('/api/return', (req, res) => {
     const suspendDate = new Date(todayObj);
     suspendDate.setDate(suspendDate.getDate() + 7);
     suspendedUntil = suspendDate.toISOString().split('T')[0];
-
-    const userRow = queryAll('SELECT suspended_until FROM users WHERE id = ?', [Number(loan.user_id)])[0];
-    const finalSuspend =
-      userRow && userRow.suspended_until && userRow.suspended_until > suspendedUntil
-        ? userRow.suspended_until
-        : suspendedUntil;
-
-    db.run('UPDATE users SET suspended_until = ? WHERE id = ?', [finalSuspend, Number(loan.user_id)]);
-    suspendedUntil = finalSuspend;
+    db.run('UPDATE users SET suspended_until = ? WHERE id = ?', [suspendedUntil, Number(loan.user_id)]);
   }
 
   saveDatabase();
   res.json({
     message: isLate
-      ? `Kitap geç teslim edildiği için hesabınıza 7 gün süreyle (${suspendedUntil} tarihine kadar) yeni kitap alma kısıtlaması uygulandı.`
+      ? `Kitap geç teslim edildiği için ${suspendedUntil} tarihine kadar kısıtlama uygulandı.`
       : 'Kitap zamanında başarıyla iade edildi.',
     late: isLate,
     suspended_until: suspendedUntil,
+    notified_reservation: nextRes.length > 0,
   });
 });
 
@@ -722,25 +916,77 @@ app.post('/api/admin/simulate-overdue', (req, res) => {
   const yesterdayStr = yesterday.toISOString().split('T')[0];
   db.run("UPDATE loans SET due_date = ? WHERE id = ? AND status = 'active'", [yesterdayStr, Number(loan_id)]);
   saveDatabase();
-  res.json({ message: `Son iade tarihi ${yesterdayStr} (gecikmiş) olarak güncellendi.`, due_date: yesterdayStr });
+  res.json({ message: `Son iade tarihi ${yesterdayStr} olarak güncellendi.`, due_date: yesterdayStr });
 });
 
 app.post('/api/reserve', (req, res) => {
   const { user_id, book_id } = req.body;
   const existing = queryAll(
-    "SELECT id FROM reservations WHERE user_id = ? AND book_id = ? AND status = 'waiting'",
+    "SELECT id FROM reservations WHERE user_id = ? AND book_id = ? AND status IN ('waiting','ready')",
     [Number(user_id), Number(book_id)]
   );
   if (existing.length > 0) {
     return res.status(400).json({ error: 'Bu kitap için zaten aktif bir rezervasyon sırasındasınız.' });
   }
   const createdAt = new Date().toISOString().split('T')[0];
-  db.run(
-    "INSERT INTO reservations (user_id, book_id, created_at, status) VALUES (?, ?, ?, 'waiting')",
-    [Number(user_id), Number(book_id), createdAt]
-  );
+  db.run("INSERT INTO reservations (user_id, book_id, created_at, status) VALUES (?, ?, ?, 'waiting')", [
+    Number(user_id),
+    Number(book_id),
+    createdAt,
+  ]);
   saveDatabase();
   res.json({ message: 'Rezervasyon (Hold) talebiniz alındı.' });
+});
+
+// Favoriler (Okuma Listem)
+app.get('/api/favorites/:userId', (req, res) => {
+  const rows = queryAll('SELECT book_id FROM favorites WHERE user_id = ?', [Number(req.params.userId)]);
+  res.json(rows.map((r) => r.book_id));
+});
+
+app.post('/api/favorites/toggle', (req, res) => {
+  const { user_id, book_id } = req.body;
+  const existing = queryAll('SELECT id FROM favorites WHERE user_id = ? AND book_id = ?', [Number(user_id), Number(book_id)]);
+  if (existing.length > 0) {
+    db.run('DELETE FROM favorites WHERE id = ?', [existing[0].id]);
+    saveDatabase();
+    return res.json({ favorited: false });
+  }
+  const createdAt = new Date().toISOString().split('T')[0];
+  db.run('INSERT INTO favorites (user_id, book_id, created_at) VALUES (?, ?, ?)', [Number(user_id), Number(book_id), createdAt]);
+  saveDatabase();
+  res.json({ favorited: true });
+});
+
+// Kitap Puanlama & Yorum
+app.get('/api/reviews/:bookId', (req, res) => {
+  const reviews = queryAll(
+    `SELECT r.*, u.full_name AS user_name
+     FROM reviews r
+     JOIN users u ON r.user_id = u.id
+     WHERE r.book_id = ?
+     ORDER BY r.id DESC`,
+    [Number(req.params.bookId)]
+  );
+  res.json(reviews);
+});
+
+app.post('/api/reviews', (req, res) => {
+  const { user_id, book_id, rating, comment } = req.body;
+  const numRating = Number(rating);
+  if (!user_id || !book_id || numRating < 1 || numRating > 5 || !comment || !comment.trim()) {
+    return res.status(400).json({ error: 'Lütfen 1–5 arası puan ve kısa bir yorum girin.' });
+  }
+  const createdAt = new Date().toISOString().split('T')[0];
+  db.run('INSERT INTO reviews (user_id, book_id, rating, comment, created_at) VALUES (?, ?, ?, ?, ?)', [
+    Number(user_id),
+    Number(book_id),
+    numRating,
+    comment.trim(),
+    createdAt,
+  ]);
+  saveDatabase();
+  res.json({ message: 'Yorumunuz kaydedildi.' });
 });
 
 app.get('/api/loans', (req, res) => {

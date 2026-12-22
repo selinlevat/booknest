@@ -1,9 +1,31 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
+import CatalogHero from './CatalogHero';
+import PopularShelf from './PopularShelf';
+import CatalogFilterBar from './CatalogFilterBar';
+
+const API_BASE = 'http://localhost:5000/api';
+
+function HeartIcon({ filled }) {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill={filled ? '#dc2626' : 'none'}
+      stroke={filled ? '#dc2626' : '#78716c'}
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ display: 'block', transition: 'all 0.15s ease' }}
+    >
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+    </svg>
+  );
+}
 
 function BookCover({ book, size = 'normal' }) {
   const [imgFailed, setImgFailed] = useState(false);
-
   const themeIndex = book.id % 4;
 
   const handleImageLoad = (e) => {
@@ -42,36 +64,124 @@ function BookCover({ book, size = 'normal' }) {
   );
 }
 
-function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
+function hasPreviewPages(book) {
+  return Boolean(book && ((book.page_one && book.page_one.trim()) || (book.page_two && book.page_two.trim())));
+}
+
+function BookCatalog({ books, loans = [], reservations = [], currentUser, onRefresh, showAlert }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Tümü');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState([]);
   const [alternativeFor, setAlternativeFor] = useState(null);
   const [selectedBookDetail, setSelectedBookDetail] = useState(null);
   const [readingBook, setReadingBook] = useState(null);
   const [readerTab, setReaderTab] = useState('about');
 
-  const categoryNames = ['Tümü', ...new Set(books.map((b) => b.category))];
-  const getCategoryCount = (cat) =>
-    cat === 'Tümü' ? books.length : books.filter((b) => b.category === cat).length;
+  const [reviews, setReviews] = useState([]);
+  const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
 
-  const topReadBooks = [...books]
-    .sort((a, b) => b.borrow_count - a.borrow_count)
-    .slice(0, 4);
+  const loadFavorites = useCallback(async () => {
+    if (!currentUser) return;
+    try {
+      const res = await fetch(`${API_BASE}/favorites/${currentUser.id}`);
+      if (res.ok) setFavoriteIds(await res.json());
+    } catch {}
+  }, [currentUser]);
+
+  const loadReviews = useCallback(async (bookId) => {
+    try {
+      const res = await fetch(`${API_BASE}/reviews/${bookId}`);
+      if (res.ok) setReviews(await res.json());
+    } catch {
+      setReviews([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadFavorites();
+  }, [loadFavorites]);
+
+  useEffect(() => {
+    if (selectedBookDetail) {
+      loadReviews(selectedBookDetail.id);
+    }
+  }, [selectedBookDetail, loadReviews]);
+
+  const toggleFavorite = async (bookId, e) => {
+    if (e) e.stopPropagation();
+    const isCurrentlyFav = favoriteIds.includes(bookId);
+    // Anında kırmızı/boş geçiş (optimistic UI)
+    setFavoriteIds((prev) =>
+      isCurrentlyFav ? prev.filter((id) => id !== bookId) : [...new Set([...prev, bookId])]
+    );
+    try {
+      const res = await fetch(`${API_BASE}/favorites/toggle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: currentUser.id, book_id: bookId }),
+      });
+      if (!res.ok) throw new Error('Favori güncellenemedi');
+      const data = await res.json();
+      setFavoriteIds((prev) =>
+        data.favorited ? [...new Set([...prev, bookId])] : prev.filter((id) => id !== bookId)
+      );
+    } catch {
+      // Hata olursa eski haline geri al
+      setFavoriteIds((prev) =>
+        isCurrentlyFav ? [...new Set([...prev, bookId])] : prev.filter((id) => id !== bookId)
+      );
+    }
+  };
+
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedBookDetail) return;
+    try {
+      const res = await fetch(`${API_BASE}/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: currentUser.id,
+          book_id: selectedBookDetail.id,
+          rating: reviewForm.rating,
+          comment: reviewForm.comment,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Yorum kaydedilemedi.');
+      setReviewForm({ rating: 5, comment: '' });
+      loadReviews(selectedBookDetail.id);
+      onRefresh();
+      showAlert({ type: 'success', title: 'Teşekkürler', message: 'Puanınız ve yorumunuz eklendi.' });
+    } catch (err) {
+      showAlert({ type: 'error', title: 'Yorum Hatası', message: err.message });
+    }
+  };
+
+  const categories = [...new Set(books.map((b) => b.category))];
+  const categoryCounts = books.reduce((acc, b) => {
+    acc[b.category] = (acc[b.category] || 0) + 1;
+    return acc;
+  }, {});
 
   const filteredBooks = books.filter((book) => {
+    const q = searchTerm.toLowerCase();
     const matchesSearch =
-      book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.isbn.toLowerCase().includes(searchTerm.toLowerCase());
+      book.title.toLowerCase().includes(q) ||
+      book.author.toLowerCase().includes(q) ||
+      book.isbn.toLowerCase().includes(q);
     const matchesCategory = selectedCategory === 'Tümü' || book.category === selectedCategory;
     const matchesStock = !onlyAvailable || book.available_copies > 0;
-    return matchesSearch && matchesCategory && matchesStock;
+    const matchesFav = !onlyFavorites || favoriteIds.includes(book.id);
+    return matchesSearch && matchesCategory && matchesStock && matchesFav;
   });
 
   const openBookReader = (book, initialTab = 'about') => {
     setSelectedBookDetail(null);
-    setReaderTab(initialTab);
+    const safeTab = initialTab !== 'about' && !hasPreviewPages(book) ? 'about' : initialTab;
+    setReaderTab(safeTab);
     setReadingBook(book);
   };
 
@@ -101,7 +211,7 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
       showAlert({
         type: 'info',
         title: 'Rezervasyon (Hold) Oluşturuldu',
-        message: `"${book.title}" şu an stokta olmadığı için sıraya alındınız. İade edildiğinde size öncelik tanınacaktır.`,
+        message: `"${book.title}" şu an stokta olmadığı için sıraya alındınız. İade edildiğinde bildirim alacaksınız.`,
       });
       setSelectedBookDetail(null);
       onRefresh();
@@ -136,13 +246,13 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
       return {
         headerLabel: 'Açılış Metni — Sayfa 1 / 2',
         footerLabel: '— 1 —',
-        text: readingBook.page_one || 'Sayfa 1 içeriği yüklenemedi.',
+        text: readingBook.page_one || 'Sayfa 1 içeriği bulunmuyor.',
       };
     }
     return {
       headerLabel: 'Açılış Metni — Sayfa 2 / 2',
       footerLabel: '— 2 —',
-      text: readingBook.page_two || 'Sayfa 2 içeriği yüklenemedi.',
+      text: readingBook.page_two || 'Sayfa 2 içeriği bulunmuyor.',
     };
   };
 
@@ -150,98 +260,47 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
 
   return (
     <section className="page-section">
-      <div className="hero-banner">
-        <div className="hero-text">
-          <span className="hero-eyebrow">BOOKNEST OKUMA SALONU & ARŞİVİ</span>
-          <h1>Hoş Geldiniz, {currentUser.full_name}</h1>
-          <p>
-            Seçkin koleksiyonumuzdaki {books.length} eseri kategorilere göre keşfedin; ödünç almadan önce
-            her kitabın arka kapak ön bilgilendirmesini ve gerçek ilk iki sayfasını okuyun.
-          </p>
-        </div>
-        <div className="hero-metrics">
-          <div className="metric-box">
-            <span className="metric-num">{books.length}</span>
-            <span className="metric-label">Seçkin Eser</span>
-          </div>
-          <div className="metric-box">
-            <span className="metric-num">{books.reduce((acc, b) => acc + b.available_copies, 0)}</span>
-            <span className="metric-label">Müsait Kopya</span>
-          </div>
-          <div className="metric-box">
-            <span className="metric-num">{books.reduce((acc, b) => acc + b.borrow_count, 0)}</span>
-            <span className="metric-label">Toplam Okuma</span>
-          </div>
-        </div>
+      <CatalogHero
+        user={currentUser}
+        books={books}
+        loans={loans}
+        reservations={reservations}
+      />
+
+      <PopularShelf
+        books={books}
+        onSelectBook={(book) => setSelectedBookDetail(book)}
+      />
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+        <button
+          type="button"
+          className={onlyFavorites ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+          onClick={() => setOnlyFavorites((prev) => !prev)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+        >
+          <HeartIcon filled={onlyFavorites || favoriteIds.length > 0} />
+          <span>{onlyFavorites ? `Favorilerim (${favoriteIds.length})` : `Sadece Favorilerim (${favoriteIds.length})`}</span>
+        </button>
       </div>
 
-      {topReadBooks.length > 0 && (
-        <div className="popular-section">
-          <div className="popular-header">
-            <div>
-              <h2>Okuyucuların En Çok Tercih Ettiği Eserler</h2>
-              <p>Üyelerin ödünç alma hareketlerine göre canlı olarak güncellenen popüler seçki</p>
-            </div>
-          </div>
-
-          <div className="popular-grid">
-            {topReadBooks.map((book, idx) => (
-              <div
-                key={book.id}
-                className="popular-card"
-                onClick={() => setSelectedBookDetail(book)}
-              >
-                <span className="rank-badge">#{idx + 1}</span>
-                <BookCover book={book} size="small" />
-                <div className="popular-info">
-                  <span className="popular-cat">{book.category}</span>
-                  <h4>{book.title}</h4>
-                  <p className="popular-author">{book.author}</p>
-                  <div className="popular-footer">
-                    <span className="read-count">{book.borrow_count} okuma</span>
-                    <span className={book.available_copies > 0 ? 'dot-green' : 'dot-red'}>
-                      {book.available_copies > 0 ? 'Müsait' : 'Tükendi'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="catalog-toolbar">
-        <div className="category-pills-row">
-          {categoryNames.map((cat) => (
-            <button
-              key={cat}
-              className={selectedCategory === cat ? 'cat-tab active' : 'cat-tab'}
-              onClick={() => setSelectedCategory(cat)}
-            >
-              <span>{cat}</span>
-              <span className="cat-count">{getCategoryCount(cat)}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="search-row">
-          <input
-            type="text"
-            className="search-input"
-            placeholder="Kitap adı, yazar veya ISBN ile koleksiyonda ara..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={onlyAvailable}
-              onChange={(e) => setOnlyAvailable(e.target.checked)}
-            />
-            Sadece Müsait Olanları Göster
-          </label>
-        </div>
-      </div>
+      <CatalogFilterBar
+        categories={categories}
+        categoryCounts={categoryCounts}
+        totalCount={books.length}
+        selectedCategory={selectedCategory}
+        onCategoryChange={setSelectedCategory}
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        onlyAvailable={onlyAvailable}
+        onOnlyAvailableChange={setOnlyAvailable}
+        onReset={() => {
+          setSelectedCategory('Tümü');
+          setSearchTerm('');
+          setOnlyAvailable(false);
+          setOnlyFavorites(false);
+        }}
+      />
 
       {alternativeFor && (
         <div className="alternative-box">
@@ -256,13 +315,13 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
           </div>
 
           {alternativeBooks.length === 0 ? (
-            <p className="muted-text">Bu kategoride şu an müsait başka kitap bulunmuyor. Rezervasyon oluşturabilirsiniz.</p>
+            <p className="muted-text">Bu kategoride şu an müsait başka kitap bulunmuyor.</p>
           ) : (
             <div className="alternative-grid">
               {alternativeBooks.map((alt) => (
                 <div key={alt.id} className="alt-item">
                   <div>
-                    <strong>{alt.title}</strong> — <span>{alt.author}</span> (Müsait Stok: {alt.available_copies})
+                    <strong>{alt.title}</strong> — <span>{alt.author}</span> (Müsait: {alt.available_copies})
                   </div>
                   <button className="btn btn-primary btn-sm" onClick={() => handleBorrow(alt)}>
                     Bunu Ödünç Al
@@ -280,6 +339,9 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
         <div className="book-grid">
           {filteredBooks.map((book) => {
             const isAvailable = book.available_copies > 0;
+            const showPreview = hasPreviewPages(book);
+            const isFav = favoriteIds.includes(book.id);
+
             return (
               <div key={book.id} className={`book-card ${!isAvailable ? 'book-out' : ''}`}>
                 <div className="book-cover-wrapper" onClick={() => setSelectedBookDetail(book)}>
@@ -289,12 +351,37 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
                       ? `Müsait (${book.available_copies}/${book.total_copies})`
                       : 'Stok Tükendi'}
                   </span>
+                  <button
+                    type="button"
+                    onClick={(e) => toggleFavorite(book.id, e)}
+                    title={isFav ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                    style={{
+                      position: 'absolute',
+                      top: '10px',
+                      left: '10px',
+                      background: 'rgba(255,255,255,0.95)',
+                      border: isFav ? '1px solid #fecaca' : '1px solid #e7e5e4',
+                      borderRadius: '999px',
+                      width: '34px',
+                      height: '34px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
+                    }}
+                  >
+                    <HeartIcon filled={isFav} />
+                  </button>
                 </div>
 
                 <div className="book-body">
                   <div className="book-meta-line">
                     <span className="category-pill">{book.category}</span>
-                    <span className="borrow-stat">{book.borrow_count} okuma</span>
+                    <span className="borrow-stat">
+                      {book.avg_rating ? `⭐ ${book.avg_rating} · ` : ''}
+                      {book.borrow_count} ödünç
+                    </span>
                   </div>
 
                   <h3 className="book-title" onClick={() => setSelectedBookDetail(book)}>
@@ -313,12 +400,14 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
                       Ön Bilgilendirme
                     </button>
 
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => openBookReader(book, 1)}
-                    >
-                      İlk 2 Sayfa
-                    </button>
+                    {showPreview && (
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => openBookReader(book, 1)}
+                      >
+                        İlk 2 Sayfa
+                      </button>
+                    )}
 
                     {isAvailable ? (
                       <button className="btn btn-primary btn-sm" onClick={() => handleBorrow(book)}>
@@ -373,8 +462,14 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
                     </strong>
                   </div>
                   <div>
-                    <span>Popülerlik</span>
-                    <strong>{selectedBookDetail.borrow_count} Kez Okundu</strong>
+                    <span>Gerçek Ödünç</span>
+                    <strong>{selectedBookDetail.borrow_count} Kez</strong>
+                  </div>
+                  <div>
+                    <span>Okur Puanı</span>
+                    <strong>
+                      {selectedBookDetail.avg_rating ? `⭐ ${selectedBookDetail.avg_rating}/5` : 'Henüz yok'}
+                    </strong>
                   </div>
                 </div>
 
@@ -383,15 +478,17 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
                     className="btn btn-nude"
                     onClick={() => openBookReader(selectedBookDetail, 'about')}
                   >
-                    Kitap Hakkında (Arka Kapak)
+                    Arka Kapak
                   </button>
 
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => openBookReader(selectedBookDetail, 1)}
-                  >
-                    İlk 2 Sayfayı Oku
-                  </button>
+                  {hasPreviewPages(selectedBookDetail) && (
+                    <button
+                      className="btn btn-secondary"
+                      onClick={() => openBookReader(selectedBookDetail, 1)}
+                    >
+                      İlk 2 Sayfa
+                    </button>
+                  )}
 
                   {selectedBookDetail.available_copies > 0 ? (
                     <button
@@ -401,24 +498,54 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
                       Hemen Ödünç Al
                     </button>
                   ) : (
-                    <>
-                      <button
-                        className="btn btn-warning"
-                        onClick={() => handleReserve(selectedBookDetail)}
-                      >
-                        Rezervasyon Oluştur
-                      </button>
-                      <button
-                        className="btn btn-outline-green"
-                        onClick={() => {
-                          setAlternativeFor(selectedBookDetail);
-                          setSelectedBookDetail(null);
-                        }}
-                      >
-                        Alternatif Gör
-                      </button>
-                    </>
+                    <button
+                      className="btn btn-warning"
+                      onClick={() => handleReserve(selectedBookDetail)}
+                    >
+                      Rezervasyon Oluştur
+                    </button>
                   )}
+                </div>
+
+                <div style={{ marginTop: '18px', borderTop: '1px solid #e7e5e4', paddingTop: '14px' }}>
+                  <h4 style={{ margin: '0 0 10px 0', color: '#1b4332' }}>
+                    Okur Yorumları ({reviews.length})
+                  </h4>
+                  <form onSubmit={handleReviewSubmit} style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
+                    <select
+                      value={reviewForm.rating}
+                      onChange={(e) => setReviewForm({ ...reviewForm, rating: Number(e.target.value) })}
+                      style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #d6d3d1' }}
+                    >
+                      {[5, 4, 3, 2, 1].map((n) => (
+                        <option key={n} value={n}>{n} Yıldız</option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Kısa yorumunuzu yazın..."
+                      value={reviewForm.comment}
+                      onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+                      style={{ flex: 1, minWidth: '160px', padding: '7px 10px', borderRadius: '8px', border: '1px solid #d6d3d1' }}
+                      required
+                    />
+                    <button type="submit" className="btn btn-primary btn-sm">Gönder</button>
+                  </form>
+
+                  <div style={{ maxHeight: '130px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {reviews.length === 0 ? (
+                      <p style={{ fontSize: '12.5px', color: '#78716c', margin: 0 }}>
+                        Bu kitap için henüz yorum yapılmamış. İlk yorumu sen bırak!
+                      </p>
+                    ) : (
+                      reviews.map((rev) => (
+                        <div key={rev.id} style={{ background: '#fafaf9', padding: '8px 10px', borderRadius: '8px', fontSize: '12.5px' }}>
+                          <strong>{rev.user_name}</strong> · {'⭐'.repeat(rev.rating)} <span style={{ color: '#78716c' }}>({rev.created_at})</span>
+                          <div style={{ marginTop: '3px' }}>{rev.comment}</div>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -462,25 +589,29 @@ function BookCatalog({ books, currentUser, onRefresh, showAlert }) {
                   className={readerTab === 'about' ? 'btn btn-primary btn-sm' : 'btn btn-nude btn-sm'}
                   onClick={() => setReaderTab('about')}
                 >
-                  Arka Kapak (Ön Bilgilendirme)
+                  Arka Kapak
                 </button>
-                <button
-                  className={readerTab === 1 ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
-                  onClick={() => setReaderTab(1)}
-                >
-                  Sayfa 1
-                </button>
-                <button
-                  className={readerTab === 2 ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
-                  onClick={() => setReaderTab(2)}
-                >
-                  Sayfa 2
-                </button>
+                {hasPreviewPages(readingBook) && (
+                  <>
+                    <button
+                      className={readerTab === 1 ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+                      onClick={() => setReaderTab(1)}
+                    >
+                      Sayfa 1
+                    </button>
+                    <button
+                      className={readerTab === 2 ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+                      onClick={() => setReaderTab(2)}
+                    >
+                      Sayfa 2
+                    </button>
+                  </>
+                )}
               </div>
 
               {readingBook.available_copies > 0 ? (
                 <button className="btn btn-primary btn-sm" onClick={() => handleBorrow(readingBook)}>
-                  Beğendim, Kitabı Ödünç Al
+                  Beğendim, Ödünç Al
                 </button>
               ) : (
                 <button className="btn btn-warning btn-sm" onClick={() => handleReserve(readingBook)}>

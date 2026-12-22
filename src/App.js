@@ -10,8 +10,17 @@ import AdminStudentRegister from './components/AdminStudentRegister';
 import AlertModal from './components/AlertModal';
 import Footer from './components/Footer';
 
+const STORAGE_KEY = 'booknest_current_user';
+
 function App() {
-  const [currentUser, setCurrentUser] = useState(null);
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [activePage, setActivePage] = useState('catalog');
   const [books, setBooks] = useState([]);
   const [loans, setLoans] = useState([]);
@@ -24,6 +33,16 @@ function App() {
     new_password: '',
     confirm_password: '',
   });
+
+  useEffect(() => {
+    try {
+      if (currentUser) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(currentUser));
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {}
+  }, [currentUser]);
 
   const loadAllData = useCallback(async () => {
     try {
@@ -41,7 +60,7 @@ function App() {
       setCurrentUser((prev) => {
         if (!prev) return null;
         const freshUser = usersData.find((u) => u.id === prev.id);
-        return freshUser ? { ...prev, ...freshUser } : prev;
+        return freshUser ? { ...prev, ...freshUser } : null;
       });
     } catch (err) {
       setAlertInfo({
@@ -61,6 +80,9 @@ function App() {
   const handleLogout = () => {
     setCurrentUser(null);
     setActivePage('catalog');
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {}
   };
 
   const handleChangePasswordSubmit = async (e) => {
@@ -121,6 +143,8 @@ function App() {
             {activePage === 'catalog' && (
               <BookCatalog
                 books={books}
+                loans={loans}
+                reservations={reservations}
                 currentUser={currentUser}
                 onRefresh={loadAllData}
                 showAlert={setAlertInfo}

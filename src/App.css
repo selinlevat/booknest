@@ -1479,3 +1479,87 @@ h1, h2, h3, .brand-badge, .brand-logo {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background-color: #fbf8f3;
+  border: 1px solid #e4dbcd;
+  border-radius: 12px;
+  margin-bottom: 22px;
+}
+
+.filter-search {
+  flex: 1 1 260px;
+}
+
+.filter-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #d5c7b4;
+  border-radius: 8px;
+  background-color: #ffffff;
+  font-size: 0.92rem;
+  font-family: inherit;
+  color: #1f2a22;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.filter-input:focus {
+  border-color: #183a28;
+}
+
+.filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.filter-select {
+  padding: 10px 12px;
+  border: 1px solid #d5c7b4;
+  border-radius: 8px;
+  background-color: #ffffff;
+  font-size: 0.9rem;
+  font-family: inherit;
+  color: #1f2a22;
+  cursor: pointer;
+}
+
+.filter-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.88rem;
+  color: #2f3b32;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.filter-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: #183a28;
+  cursor: pointer;
+}
+
+.filter-reset-btn {
+  padding: 8px 12px;
+  border: 1px solid #d5c7b4;
+  border-radius: 8px;
+  background-color: #f0e8dc;
+  color: #3a3228;
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.filter-reset-btn:hover {
+  background-color: #e4d8c7;
+}
