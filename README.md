@@ -1,5 +1,27 @@
 # BookNest — Library Management System (CENG 475)
 
+**Selinay Levat | Full-stack web application · CENG 475**
+
+BookNest is a library management application for browsing and managing books, tracking availability, handling loans and returns, and placing holds when books are unavailable. It provides separate member and librarian workflows.
+
+![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=flat-square&logo=react&logoColor=black) ![JavaScript](https://img.shields.io/badge/JavaScript-Application-F7DF1E?style=flat-square&logo=javascript&logoColor=black) ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=flat-square&logo=sqlite&logoColor=white)
+
+## Features (English)
+
+- Search and filter the catalog, track live stock and reserve unavailable titles.
+- Borrow and return books, view active loans and borrowing history, and see overdue reminders.
+- Manage catalog data and monitor library activity in the librarian dashboard.
+- React components communicate with a local REST API backed by SQLite.
+
+## Quick start
+
+Install dependencies with `npm install`. Run `node backend/server.js` in one terminal and `npm start` in another. Existing test accounts are intended for local demonstration only; do not reuse them in a deployed application.
+
+[Detailed Turkish documentation](#proje-özeti) · [Portfolio](https://github.com/selinlevat/CV)
+
+---
+
+
 ## Proje Özeti
 **BookNest**, kütüphane kitap envanterinin, gerçek zamanlı stok durumlarının, ödünç alma/iade süreçlerinin ve rezervasyon taleplerinin yönetildiği **ReactJS**, **Vanilla JavaScript**, **HTML5**, **CSS3** ve **SQLite** tabanlı bir web uygulamasıdır.
 
