@@ -659,6 +659,14 @@ async function initDatabase() {
     )
   `);
 
+  // Eğer bir kitabın stoğu müsaitse (>0), sırada bekleyen rezervasyonları otomatik 'ready' yap
+  db.run(`
+    UPDATE reservations
+    SET status = 'ready', notified_at = COALESCE(notified_at, date('now'))
+    WHERE status = 'waiting'
+      AND book_id IN (SELECT id FROM books WHERE available_copies > 0)
+  `);
+
   saveDatabase();
 }
 
@@ -797,10 +805,30 @@ app.put('/api/books/:id', (req, res) => {
   if (admin_id !== undefined && !requireAdmin(admin_id)) {
     return res.status(403).json({ error: 'Yetkisiz işlem!' });
   }
+
+  const prevBook = queryAll('SELECT available_copies FROM books WHERE id = ?', [Number(id)])[0];
+  const newAvailable = Number(available_copies);
+
   db.run(
     'UPDATE books SET title = ?, author = ?, category = ?, isbn = ?, total_copies = ?, available_copies = ?, cover_url = ?, description = ? WHERE id = ?',
-    [title, author, category, isbn, Number(total_copies), Number(available_copies), cover_url || '', description || '', Number(id)]
+    [title, author, category, isbn, Number(total_copies), newAvailable, cover_url || '', description || '', Number(id)]
   );
+
+  // Admin stoğu 0'dan büyük bir değere çıkardıysa sıradaki rezervasyonu 'ready' yap
+  if (prevBook && Number(prevBook.available_copies) === 0 && newAvailable > 0) {
+    const nextRes = queryAll(
+      "SELECT id FROM reservations WHERE book_id = ? AND status = 'waiting' ORDER BY id ASC LIMIT 1",
+      [Number(id)]
+    );
+    if (nextRes.length > 0) {
+      const todayStr = new Date().toISOString().split('T')[0];
+      db.run("UPDATE reservations SET status = 'ready', notified_at = ? WHERE id = ?", [
+        todayStr,
+        nextRes[0].id,
+      ]);
+    }
+  }
+
   saveDatabase();
   res.json({ message: 'Kitap güncellendi.' });
 });

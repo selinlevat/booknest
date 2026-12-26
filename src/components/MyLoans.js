@@ -144,7 +144,13 @@ function MyLoans({ loans, reservations, currentUser, onRefresh, showAlert }) {
                   <td><strong>{res.book_title}</strong></td>
                   <td>{res.created_at}</td>
                   <td>
-                    <span className="status-pill pill-orange">Sırada Bekliyor</span>
+                    {res.status === 'ready' ? (
+                      <span className="status-pill pill-green">Ödünç Almaya Hazır!</span>
+                    ) : res.status === 'fulfilled' ? (
+                      <span className="status-pill pill-green">Tamamlandı</span>
+                    ) : (
+                      <span className="status-pill pill-orange">Sırada Bekliyor</span>
+                    )}
                   </td>
                 </tr>
               ))}
